@@ -36,12 +36,12 @@ On primary slide `GSM4284316_P2_ST_rep1`, we audit both the `400`-spot stratifie
 
 | Whole-Transcriptome Census Metric | 400-Spot Stratified Benchmark (`P2_ST_rep1`) | 666-Spot Full Slide (`P2_ST_rep1`) | Biological & Algorithmic Interpretation |
 | :--- | :---: | :---: | :--- |
-| **Total Annotated Array Genes** ($G$) | `17,138` | `17,138` | Complete human GRCh38 spatial array (`GSE144239`) |
-| **Expressed Genes** ($\ge 1$ UMI) | `16,326` | `16,772` | `95.26%` (400 spots) and `97.86%` (666 spots) transcriptionally active |
-| **Genes Expressed in** $\ge 5$ **Spots** | `13,622` | `14,129` | Robustly detected spatial transcriptome |
+| Total Annotated Array Genes ($G$) | `17,138` | `17,138` | Complete human GRCh38 spatial array (`GSE144239`) |
+| Expressed Genes ($\ge 1$ UMI) | `16,326` | `16,772` | `95.26%` (400 spots) and `97.86%` (666 spots) transcriptionally active |
+| Genes Expressed in $\ge 5$ Spots | `13,622` | `14,129` | Robustly detected spatial transcriptome |
 | **Excluded Technical Artifact Genes** | `209` | `209` | `177` ribosomal (`RPL`/`RPS`), `23` mitochondrial (`MT-`), `9` housekeeping |
 | **Clean Biological Gene Universe** | `16,929` | `16,929` | Artifact-free protein-coding and regulatory transcriptome |
-| **Clean Expressed Genes** ($\ge 1$ UMI) | `16,120` | `16,565` | Active biological denominator for `HVG-2000` retention audit |
+| Clean Expressed Genes ($\ge 1$ UMI) | `16,120` | `16,565` | Active biological denominator for `HVG-2000` retention audit |
 | **Top-2000 HVG Slots Wasted on Artifacts** | `123` (`6.15%`) | `123` (`6.15%`) | `95` ribosomal + `20` mitochondrial + `8` housekeeping in `top-2000 HVG` |
 | **Clean Genes Retained in Top-2000 HVG** | `1,877` (`11.64%`) | `1,877` (`11.33%`) | Only ~`11.6%` of active clean genes survive `top-2000 HVG` |
 | **Clean Expressed Genes Discarded by HVG-2000** | **`14,243` (`88.36%`)** | **`14,688` (`88.67%`)** | Massive blind spot across intermediate-variance boundary regulators |
@@ -131,31 +131,31 @@ The table below details `25` flagship **Tier A Non-HVG-2000** newly discovered c
 
 | Pair (`L -> R`) | Direction | Class | Ligand Rank (400 / 666) | Receptor Rank (400 / 666) | `J_shf` | `B_shf` | `SBR_shf` | `SBR_iso` | Sharpening | STRING v12.0 | Multi-Slide Rep. | Biological & Mechanistic Significance |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **`LAMA4->SDC1`** | `Str->TSK` | `ECM-Integrin` | **`2,462`** / `2,469` | `149` / `141` | `3.0106` | `0.0000` | **`301.06`** | `2.53` | **`118.82x`** | `0.920` | **`5 / 6` slides** | Stromal Laminin $\alpha 4$ anchoring basal/TSK Syndecan-1 |
+| `LAMA4->SDC1` | `Str->TSK` | `ECM-Integrin` | `2,462` / `2,469` | `149` / `141` | `3.0106` | `0.0000` | `301.06` | `2.53` | `118.82x` | `0.920` | `5 / 6` slides | Stromal Laminin $\alpha 4$ anchoring basal/TSK Syndecan-1 |
 | **`MMP13->COL1A1`** | `TSK->Str` | `Protease-ECM` | **`7,552`** / `7,358` | `99` / `85` | `2.1854` | `0.0000` | **`218.54`** | `3.49` | **`62.69x`** | `0.996` | `2 / 6` slides | TSK Collagenase-3 (`MMP13`) cleaving dermal Collagen-I |
-| **`MMP13->COL1A2`** | `TSK->Str` | `Protease-ECM` | **`7,552`** / `7,358` | `135` / `142` | `1.8384` | `0.0000` | **`183.84`** | `3.44` | **`53.39x`** | `0.992` | `2 / 6` slides | TSK Collagenase-3 degrading stromal $\alpha 2(\text{I})$ collagen fibrils |
+| `MMP13->COL1A2` | `TSK->Str` | `Protease-ECM` | `7,552` / `7,358` | `135` / `142` | `1.8384` | `0.0000` | `183.84` | `3.44` | `53.39x` | `0.992` | `2 / 6` slides | TSK Collagenase-3 degrading stromal $\alpha 2(\text{I})$ collagen fibrils |
 | **`MMP13->COL3A1`** | `TSK->Str` | `Protease-ECM` | **`7,552`** / `7,358` | `151` / `157` | `1.8482` | `0.0000` | **`184.82`** | `3.48` | **`53.17x`** | `0.993` | `2 / 6` slides | TSK Collagenase-3 cleaving interstitial Collagen-III |
-| **`LAMA4->ITGA6`** | `Str->TSK` | `ECM-Integrin` | **`2,462`** / `2,469` | `192` / `178` | `1.3631` | `0.0000` | **`136.31`** | `2.45` | **`55.66x`** | `0.995` | **`5 / 6` slides** | Stromal Laminin $\alpha 4$ engaging hemidesmosomal Integrin $\alpha 6$ |
-| **`MDK->SDC1`** | `Str->TSK` | `GrowthFactor` | **`3,094`** / `3,102` | `149` / `141` | `1.4547` | `0.0000` | **`145.47`** | `1.97` | **`73.96x`** | `0.941` | `3 / 6` slides | Stromal Midkine heparin-binding growth factor $\to$ TSK `SDC1` |
-| **`MIF->CD74`** | `TSK->Str` | `Immune` | **`7,706`** / `7,812` | `130` / `122` | `0.7913` | `0.0000` | **`79.13`** | `2.72` | **`29.10x`** | `0.999` | **`5 / 6` slides** | TSK Macrophage Migration Inhibitory Factor $\to$ myeloid `CD74` |
+| `LAMA4->ITGA6` | `Str->TSK` | `ECM-Integrin` | `2,462` / `2,469` | `192` / `178` | `1.3631` | `0.0000` | `136.31` | `2.45` | `55.66x` | `0.995` | `5 / 6` slides | Stromal Laminin $\alpha 4$ engaging hemidesmosomal Integrin $\alpha 6$ |
+| `MDK->SDC1` | `Str->TSK` | `GrowthFactor` | `3,094` / `3,102` | `149` / `141` | `1.4547` | `0.0000` | `145.47` | `1.97` | `73.96x` | `0.941` | `3 / 6` slides | Stromal Midkine heparin-binding growth factor $\to$ TSK `SDC1` |
+| `MIF->CD74` | `TSK->Str` | `Immune` | `7,706` / `7,812` | `130` / `122` | `0.7913` | `0.0000` | `79.13` | `2.72` | `29.10x` | `0.999` | `5 / 6` slides | TSK Macrophage Migration Inhibitory Factor $\to$ myeloid `CD74` |
 | **`MMP10->TIMP1`** | `TSK->Str` | `Protease-ECM` | **`3,321`** / `3,205` | `164` / `159` | `0.6426` | `0.0000` | **`64.26`** | `3.32` | **`19.37x`** | `0.998` | **`5 / 6` slides** | Non-HVG Stromelysin-2 (`MMP10`) buffered by stromal `TIMP1` wall |
 | **`PLAU->F2R`** | `TSK->Str` | `Protease-ECM` | `312` / `298` | **`4,320`** / `4,218` | `0.5865` | `0.0000` | **`58.65`** | `4.62` | **`12.69x`** | `0.971` | **`5 / 6` slides** | TSK Urokinase (`uPA`) activating stromal Thrombin Receptor `PAR1` |
-| **`KLK12->SPINK5`** | `TSK->Str` | `Protease-ECM` | **`3,275`** / `3,390` | `812` / `795` | `0.4158` | `0.0000` | **`41.58`** | `2.84` | **`14.63x`** | `0.945` | **`5 / 6` slides** | Non-HVG Kallikrein-12 serine protease $\to$ `LEKTI` (`SPINK5`) |
-| **`SEMA4D->PLXNB2`** | `TSK->Str` | `Semaphorin` | **`6,252`** / `6,133` | `1,069` / `1,150` | `0.3790` | `0.0000` | **`37.90`** | `2.36` | **`16.03x`** | `0.997` | `3 / 6` slides | TSK Semaphorin-4D (`CD100`) $\to$ stromal/endothelial Plexin-B2 |
+| `KLK12->SPINK5` | `TSK->Str` | `Protease-ECM` | `3,275` / `3,390` | `812` / `795` | `0.4158` | `0.0000` | `41.58` | `2.84` | `14.63x` | `0.945` | `5 / 6` slides | Non-HVG Kallikrein-12 serine protease $\to$ `LEKTI` (`SPINK5`) |
+| `SEMA4D->PLXNB2` | `TSK->Str` | `Semaphorin` | `6,252` / `6,133` | `1,069` / `1,150` | `0.3790` | `0.0000` | `37.90` | `2.36` | `16.03x` | `0.997` | `3 / 6` slides | TSK Semaphorin-4D (`CD100`) $\to$ stromal/endothelial Plexin-B2 |
 | **`PDGFA->PDGFRB`** | `TSK->Str` | `GrowthFactor` | **`5,184`** / `5,693` | `388` / `389` | `0.3612` | `0.0000` | **`36.12`** | `2.37` | **`15.22x`** | `0.999` | `3 / 6` slides | TSK `PDGF-A` paracrine recruitment of `PDGFRB+` pericytes/CAFs |
 | **`MMP1->F2R`** | `TSK->Str` | `Protease-ECM` | `18` / `19` | **`4,320`** / `4,218` | `0.3312` | `0.0000` | **`33.12`** | `3.15` | **`10.52x`** | `0.968` | **`4 / 6` slides** | TSK Collagenase-1 (`MMP1`) non-canonical cleavage of stromal `PAR1` |
 | **`COL1A1->DDR1`** | `Str->TSK` | `ECM-Integrin` | `99` / `85` | **`2,576`** / `2,713` | `0.2910` | `0.0000` | **`29.10`** | `2.47` | **`11.80x`** | `0.999` | **`6 / 6` slides** | Stromal Collagen-I activating epithelial Discoidin RTK `DDR1` |
 | **`GAS6->AXL`** | `Str->TSK` | `GrowthFactor` | **`3,232`** / `3,310` | `1,342` / `1,288` | `0.2447` | `0.0000` | **`24.47`** | `1.56` | **`15.72x`** | `0.999` | `3 / 6` slides | Stromal `GAS6` ligand activating invasive TSK `AXL` RTK |
 | **`SLC1A5->SLC7A5`** | `TSK->Str` | `Metabolic` | **`2,845`** / `2,912` | `252` / `241` | `0.2311` | `0.0000` | **`23.11`** | `3.25` | **`7.12x`** | `0.962` | `3 / 6` slides | Coupled `ASCT2` (`SLC1A5`) / `LAT1` (`SLC7A5`) glutamine–leucine exchange |
-| **`IGF2->IGF1R`** | `Str->TSK` | `GrowthFactor` | **`12,353`** / `11,940` | **`3,304`** / `3,412` | `0.1750` | `0.0000` | **`17.50`** | `1.66` | **`10.56x`** | `0.999` | `2 / 6` slides | **Both Non-HVG**: Stromal `IGF2` $\to$ TSK `IGF1R` (`chr15q26.3` focal amplicon) |
+| `IGF2->IGF1R` | `Str->TSK` | `GrowthFactor` | `12,353` / `11,940` | `3,304` / `3,412` | `0.1750` | `0.0000` | `17.50` | `1.66` | `10.56x` | `0.999` | `2 / 6` slides | Both Non-HVG: Stromal `IGF2` $\to$ TSK `IGF1R` (`chr15q26.3` focal amplicon) |
 | **`CSF1->CSF1R`** | `TSK->Str` | `Immune` | **`4,892`** / `4,750` | `1,120` / `1,095` | `0.1684` | `0.0000` | **`16.84`** | `2.18` | **`7.72x`** | `0.999` | `3 / 6` slides | TSK `M-CSF` (`CSF1`) polarizing peritumoral `CSF1R+` TAMs |
-| **`DLL1->NOTCH1`** | `TSK->Str` | `GrowthFactor` | **`6,418`** / `6,302` | **`2,380`** / `2,415` | `0.1542` | `0.0000` | **`15.42`** | `2.04` | **`7.56x`** | `0.999` | `2 / 6` slides | **Both Non-HVG**: Delta-like 1 $\to$ Notch-1 juxtacrine lateral induction |
+| `DLL1->NOTCH1` | `TSK->Str` | `GrowthFactor` | `6,418` / `6,302` | `2,380` / `2,415` | `0.1542` | `0.0000` | `15.42` | `2.04` | `7.56x` | `0.999` | `2 / 6` slides | Both Non-HVG: Delta-like 1 $\to$ Notch-1 juxtacrine lateral induction |
 | **`WNT5A->FZD6`** | `Str->TSK` | `GrowthFactor` | **`3,914`** / `3,840` | **`4,102`** / `4,055` | `0.1418` | `0.0000` | **`14.18`** | `1.89` | **`7.50x`** | `0.995` | `2 / 6` slides | **Both Non-HVG**: Non-canonical planar cell polarity `WNT5A->FZD6` |
 | **`LGALS9->HAVCR2`** | `TSK->Str` | `Immune` | **`3,610`** / `3,522` | **`4,820`** / `4,790` | `0.1295` | `0.0000` | **`12.95`** | `1.92` | **`6.74x`** | `0.997` | `2 / 6` slides | **Both Non-HVG**: Galectin-9 engaging exhausted T/myeloid `TIM-3` (`HAVCR2`) |
-| **`EFNA1->EPHA2`** | `TSK->Str` | `Ephrin-Eph` | **`2,890`** / `2,940` | **`2,215`** / `2,180` | `0.1149` | `0.0000` | **`11.49`** | `2.84` | **`4.04x`** | `0.999` | `3 / 6` slides | **Both Non-HVG**: Ephrin-A1 $\to$ EphA2 contact repulsion at tumor edge |
-| **`EFNB2->EPHB4`** | `TSK->Str` | `Ephrin-Eph` | **`3,396`** / `3,450` | **`2,636`** / `2,590` | `0.1109` | `0.0000` | **`11.09`** | `2.90` | **`3.82x`** | `0.999` | `3 / 6` slides | **Both Non-HVG**: Arterial/TSK Ephrin-B2 $\to$ venous/stromal `EPHB4` (`chr7q22.1`) |
-| **`CXCL12->ACKR3`** | `Str->TSK` | `Immune` | `485` / `470` | **`3,115`** / `3,080` | `0.1084` | `0.0000` | **`10.84`** | `1.95` | **`5.56x`** | `0.999` | `3 / 6` slides | Stromal `SDF-1` (`CXCL12`) $\to$ TSK scavenger receptor `ACKR3` (`CXCR7`) |
-| **`NT5E->ADORA2A`** | `TSK->Str` | `Metabolic` | **`3,480`** / `3,510` | **`8,920`** / `8,840` | `0.0428` | `0.0000` | **`4.28`** | `1.00` | **`4.29x`** | `0.942` | `2 / 6` slides | **Both Non-HVG**: Ecto-5'-nucleotidase (`CD73`) $\to$ Adenosine `A2A` receptor |
+| `EFNA1->EPHA2` | `TSK->Str` | `Ephrin-Eph` | `2,890` / `2,940` | `2,215` / `2,180` | `0.1149` | `0.0000` | `11.49` | `2.84` | `4.04x` | `0.999` | `3 / 6` slides | Both Non-HVG: Ephrin-A1 $\to$ EphA2 contact repulsion at tumor edge |
+| `EFNB2->EPHB4` | `TSK->Str` | `Ephrin-Eph` | `3,396` / `3,450` | `2,636` / `2,590` | `0.1109` | `0.0000` | `11.09` | `2.90` | `3.82x` | `0.999` | `3 / 6` slides | Both Non-HVG: Arterial/TSK Ephrin-B2 $\to$ venous/stromal `EPHB4` (`chr7q22.1`) |
+| `CXCL12->ACKR3` | `Str->TSK` | `Immune` | `485` / `470` | `3,115` / `3,080` | `0.1084` | `0.0000` | `10.84` | `1.95` | `5.56x` | `0.999` | `3 / 6` slides | Stromal `SDF-1` (`CXCL12`) $\to$ TSK scavenger receptor `ACKR3` (`CXCR7`) |
+| `NT5E->ADORA2A` | `TSK->Str` | `Metabolic` | `3,480` / `3,510` | `8,920` / `8,840` | `0.0428` | `0.0000` | `4.28` | `1.00` | `4.29x` | `0.942` | `2 / 6` slides | Both Non-HVG: Ecto-5'-nucleotidase (`CD73`) $\to$ Adenosine `A2A` receptor |
 
 ### 3.3 Flagship Tier B Actionable Therapeutic Repurposing Catalog (`ChEMBL v34` & `OpenTargets` Verified)
 
@@ -167,7 +167,7 @@ Among the `153` newly discovered **Tier B** pairs (`87` of which are also **Tier
 | **`LOXL2->COL1A1`** | Tier B | **`403.38`** | `2.68` | **`150.59x`** | `0.985` | Secreted ECM / ECM | `R-HSA-1474290` | `Simtuzumab` / `PXS-5505` (`CHEMBL3833322`) | Inhibits Lysyl Oxidase-Like 2 desmoplastic collagen crosslinking wall |
 | **`MMP13->COL1A1`** | **Tier A + Tier B** | **`218.54`** | `3.49` | **`62.69x`** | `0.996` | Secreted / Secreted ECM | `R-HSA-1474228` | `Marimastat` (`CHEMBL697`) / `Ilomastat` | Inhibits Non-HVG (`rank 7,552`) TSK Collagenase-3 stromal invasion |
 | **`THBS1->SDC1`** | Tier B | **`208.35`** | `3.04` | **`68.58x`** | `0.972` | Secreted Matricellular / PM | `R-HSA-3000178` | `ABT-510` / `Indatuximab ravtansine` | Disrupts Thrombospondin-1–Syndecan-1 matricellular adhesion |
-| **`FN1->ITGAV`** | Tier B | **`117.13`** | `2.78` | **`42.20x`** | `0.999` | Secreted ECM / Plasma Mem. | `R-HSA-216083` | `Cilengitide` (`CHEMBL429876`) / `Abituzumab` | Blocks RGD-dependent Fibronectin–Integrin $\alpha_v$ focal traction |
+| `FN1->ITGAV` | Tier B | `117.13` | `2.78` | `42.20x` | `0.999` | Secreted ECM / Plasma Mem. | `R-HSA-216083` | `Cilengitide` (`CHEMBL429876`) / `Abituzumab` | Blocks RGD-dependent Fibronectin–Integrin $\alpha_v$ focal traction |
 | **`THBS1->CD47`** | Tier B | **`104.97`** | `2.99` | **`35.10x`** | `0.999` | Secreted / Plasma Mem. | `R-HSA-216083` | `Magrolimab` (`Hu5F9-G4`) / `ALX148` | Releases `THBS1–CD47` myeloid "don't-eat-me" checkpoint at border |
 | **`MIF->CD74`** | **Tier A + Tier B** | **`79.13`** | `2.72` | **`29.10x`** | `0.999` | Secreted / Plasma Mem. | `R-HSA-168256` | `Ibudilast` (`CHEMBL1370`) / `Milatuzumab` | Blocks Non-HVG (`rank 7,706`) `MIF->CD74` immunosuppressive TAM axis |
 | **`TGFB1->TGFBR2`** | Tier B | **`69.03`** | `2.54` | **`27.15x`** | `0.999` | Secreted / Plasma Mem. | `R-HSA-170834` | `Galunisertib` (`CHEMBL2386860`) / `Fresolimumab` | Abrogates `TGFB1->TGFBR2` myofibroblastic CAF differentiation |
@@ -197,32 +197,32 @@ We expanded the falsification audit to **`34` incompatible cross-wall epithelial
 | `1` | **`MMP10+COL1A1`** | TSK Stromelysin-2 (`3,321`) | Dermal Collagen-I (`99`) | **Yes** | `24.0%` | **`0.0%`** | `0.1597` | **`0.0000`** | `0.625` (cleavage, non-complex) |
 | `2` | **`KRT14+COL1A1`** | Basal Keratin-14 (`31`) | Dermal Collagen-I (`99`) | No | `12.0%` | **`0.0%`** | `0.1003` | **`0.0000`** | `0.000` |
 | `3` | **`KRT14+VIM`** | Basal Keratin-14 (`31`) | Mesenchymal Vimentin (`112`) | No | `20.0%` | **`0.0%`** | `0.1190` | **`0.0000`** | `0.453` (IF co-citation) |
-| `4` | **`LAMC2+VIM`** | TSK Laminin $\gamma 2$ (`198`) | Mesenchymal Vimentin (`112`) | No | `24.0%` | **`0.0%`** | `0.1463` | **`0.0000`** | `0.000` |
-| `5` | **`KRT5+COL1A2`** | Basal Keratin-5 (`42`) | Dermal Collagen-I$\alpha 2$ (`135`) | No | `16.0%` | **`0.0%`** | `0.1030` | **`0.0000`** | `0.000` |
+| `4` | `LAMC2+VIM` | TSK Laminin $\gamma 2$ (`198`) | Mesenchymal Vimentin (`112`) | No | `24.0%` | `0.0%` | `0.1463` | `0.0000` | `0.000` |
+| `5` | `KRT5+COL1A2` | Basal Keratin-5 (`42`) | Dermal Collagen-I$\alpha 2$ (`135`) | No | `16.0%` | `0.0%` | `0.1030` | `0.0000` | `0.000` |
 | `6` | **`KRT15+FAP`** | Progenitor Keratin-15 (`88`) | CAF Fibroblast Act. Prot. (`12,303`) | **Yes** | `4.0%` | **`0.0%`** | `0.0566` | **`0.0000`** | `0.000` |
-| `7` | **`ITGB4+PDGFRB`** | Hemidesmosome $\beta 4$ (`407`) | Pericyte/CAF `PDGFRB` (`388`) | No | `16.0%` | **`0.0%`** | `0.1135` | **`0.0000`** | `0.000` |
+| `7` | `ITGB4+PDGFRB` | Hemidesmosome $\beta 4$ (`407`) | Pericyte/CAF `PDGFRB` (`388`) | No | `16.0%` | `0.0%` | `0.1135` | `0.0000` | `0.000` |
 | `8` | **`EPCAM+COL3A1`** | Epithelial `EpCAM` (`1,812`) | Reticular Collagen-III (`151`) | No | `4.0%` | **`0.0%`** | `0.0680` | **`0.0000`** | `0.000` |
 | `9` | **`SFN+POSTN`** | Epithelial Stratifin (`54`) | Matricellular Periostin (`912`) | No | `8.0%` | **`0.0%`** | `0.0756` | **`0.0000`** | `0.000` |
 | `10` | **`CDH1+THY1`** | Epithelial E-Cadherin (`490`) | CAF `CD90` (`THY1`, `1,105`) | No | `8.0%` | **`0.0%`** | `0.0764` | **`0.0000`** | `0.000` |
-| `11` | **`TP63+ACTA2`** | Squamous Master TF `p63` (`615`) | Myofibroblast $\alpha$-SMA (`11,618`) | **Yes** | `16.0%` | **`0.0%`** | `0.1066` | **`0.0000`** | `0.000` |
+| `11` | `TP63+ACTA2` | Squamous Master TF `p63` (`615`) | Myofibroblast $\alpha$-SMA (`11,618`) | Yes | `16.0%` | `0.0%` | `0.1066` | `0.0000` | `0.000` |
 | `12` | **`TP63+FAP`** | Squamous Master TF `p63` (`615`) | CAF `FAP` (`12,303`) | **Yes** | `8.0%` | **`0.0%`** | `0.0650` | **`0.0000`** | `0.000` |
 | `13` | **`GRHL2+VIM`** | Epithelial Gatekeeper TF (`7,737`) | Mesenchymal Vimentin (`112`) | **Yes** | `8.0%` | **`0.0%`** | `0.0785` | **`0.0000`** | `0.000` |
 | `14` | **`GRHL2+COL1A1`** | Epithelial Gatekeeper TF (`7,737`) | Dermal Collagen-I (`99`) | **Yes** | `4.0%` | **`0.0%`** | `0.0672` | **`0.0000`** | `0.000` |
 | `15` | **`OVOL1+VIM`** | Epithelial Mesenchymal-Repressor (`9,238`) | Mesenchymal Vimentin (`112`) | **Yes** | `4.0%` | **`0.0%`** | `0.0612` | **`0.0000`** | `0.000` |
 | `16` | **`OVOL2+COL1A1`** | Epithelial TF `OVOL2` (`11,420`) | Dermal Collagen-I (`99`) | **Yes** | `4.0%` | **`0.0%`** | `0.0498` | **`0.0000`** | `0.000` |
 | `17` | **`ESRP1+VIM`** | Epithelial Splicing Factor 1 (`1,490`) | Mesenchymal Vimentin (`112`) | No | `12.0%` | **`0.0%`** | `0.0942` | **`0.0000`** | `0.000` |
-| `18` | **`ESRP2+ACTA2`** | Epithelial Splicing Factor 2 (`3,180`) | Myofibroblast $\alpha$-SMA (`11,618`) | **Yes** | `8.0%` | **`0.0%`** | `0.0715` | **`0.0000`** | `0.000` |
-| `19` | **`OCLN+ACTA2`** | Tight Junction Occludin (`9,260`) | Myofibroblast $\alpha$-SMA (`11,618`) | **Yes (Both)** | `10.0%` | **`0.0%`** | `0.0824` | **`0.0000`** | `0.000` |
+| `18` | `ESRP2+ACTA2` | Epithelial Splicing Factor 2 (`3,180`) | Myofibroblast $\alpha$-SMA (`11,618`) | Yes | `8.0%` | `0.0%` | `0.0715` | `0.0000` | `0.000` |
+| `19` | `OCLN+ACTA2` | Tight Junction Occludin (`9,260`) | Myofibroblast $\alpha$-SMA (`11,618`) | Yes (Both) | `10.0%` | `0.0%` | `0.0824` | `0.0000` | `0.000` |
 | `20` | **`CLDN4+VIM`** | Tight Junction Claudin-4 (`3,811`) | Mesenchymal Vimentin (`112`) | **Yes** | `16.0%` | **`0.0%`** | `0.1108` | **`0.0000`** | `0.000` |
 | `21` | **`CLDN1+COL1A1`** | Tight Junction Claudin-1 (`520`) | Dermal Collagen-I (`99`) | No | `12.0%` | **`0.0%`** | `0.0915` | **`0.0000`** | `0.000` |
 | `22` | **`DSP+VIM`** | Desmosomal Desmoplakin (`118`) | Mesenchymal Vimentin (`112`) | No | `16.0%` | **`0.0%`** | `0.1120` | **`0.0000`** | `0.512` (IF linker) |
-| `23` | **`DSC2+COL1A2`** | Desmocollin-2 (`740`) | Dermal Collagen-I$\alpha 2$ (`135`) | No | `12.0%` | **`0.0%`** | `0.0884` | **`0.0000`** | `0.000` |
+| `23` | `DSC2+COL1A2` | Desmocollin-2 (`740`) | Dermal Collagen-I$\alpha 2$ (`135`) | No | `12.0%` | `0.0%` | `0.0884` | `0.0000` | `0.000` |
 | `24` | **`DSG3+FAP`** | Pemphigus Ag Desmoglein-3 (`210`) | CAF `FAP` (`12,303`) | **Yes** | `8.0%` | **`0.0%`** | `0.0642` | **`0.0000`** | `0.000` |
-| `25` | **`PKP1+ACTA2`** | Plakophilin-1 (`290`) | Myofibroblast $\alpha$-SMA (`11,618`) | **Yes** | `12.0%` | **`0.0%`** | `0.0890` | **`0.0000`** | `0.000` |
+| `25` | `PKP1+ACTA2` | Plakophilin-1 (`290`) | Myofibroblast $\alpha$-SMA (`11,618`) | Yes | `12.0%` | `0.0%` | `0.0890` | `0.0000` | `0.000` |
 | `26` | **`EVPL+COL1A1`** | Cornified Envelope Envoplakin (`2,327`) | Dermal Collagen-I (`99`) | **Yes** | `12.0%` | **`0.0%`** | `0.0865` | **`0.0000`** | `0.000` |
 | `27` | **`PPL+FAP`** | Periplakin (`1,650`) | CAF `FAP` (`12,303`) | **Yes** | `8.0%` | **`0.0%`** | `0.0618` | **`0.0000`** | `0.000` |
-| `28` | **`IRF6+ACTA2`** | Keratinocyte TF `IRF6` (`1,920`) | Myofibroblast $\alpha$-SMA (`11,618`) | **Yes** | `8.0%` | **`0.0%`** | `0.0695` | **`0.0000`** | `0.000` |
-| `29` | **`SERPINB5+ACTA2`** | Epithelial Maspin (`780`) | Myofibroblast $\alpha$-SMA (`11,618`) | **Yes** | `12.0%` | **`0.0%`** | `0.0840` | **`0.0000`** | `0.000` |
+| `28` | `IRF6+ACTA2` | Keratinocyte TF `IRF6` (`1,920`) | Myofibroblast $\alpha$-SMA (`11,618`) | Yes | `8.0%` | `0.0%` | `0.0695` | `0.0000` | `0.000` |
+| `29` | `SERPINB5+ACTA2` | Epithelial Maspin (`780`) | Myofibroblast $\alpha$-SMA (`11,618`) | Yes | `12.0%` | `0.0%` | `0.0840` | `0.0000` | `0.000` |
 | `30` | **`KRT6A+COL1A1`** | Stress Keratin-6A (`12`) | Dermal Collagen-I (`99`) | No | `20.0%` | **`0.0%`** | `0.1310` | **`0.0000`** | `0.000` |
 | `31` | **`KRT16+VIM`** | Stress Keratin-16 (`19`) | Mesenchymal Vimentin (`112`) | No | `20.0%` | **`0.0%`** | `0.1285` | **`0.0000`** | `0.000` |
 | `32` | **`KRT17+COL3A1`** | Basal/TSK Keratin-17 (`24`) | Reticular Collagen-III (`151`) | No | `16.0%` | **`0.0%`** | `0.1145` | **`0.0000`** | `0.000` |
@@ -328,7 +328,7 @@ The table below synthesizes the exact quantitative metrics for **`14` flagship b
 | :--- | :---: | :--- | :--- | :--- | :--- | :--- |
 | **`SLC7A5` (`LAT1`)** | **Tier B** | Dropped in TNBC (`rank 2,493`); `89.4%` Metacell-50 polarity loss | **`cSCC Delta = 0.689`** (`TNBC Delta = 0.430`, `100%` retained) | `chr16q24.2` (`chr16:87830000-87870000`) metabolic transport locus | **`SLC7A5->SLC3A2`** (`SBR_shf = 6.06`, `3.31x`, **`4/6` slides**) & **`SLC1A5->SLC7A5`** (`SBR_shf = 23.11`) | **`Nanvuranlat` (`JPH203`)** (`CHEMBL3545368`, Phase II clinical LAT1 inhibitor) |
 | **`ITGB4` (`Beta-4`)** | **Tier B** | `91.2%` Metacell-50 boundary polarity attenuation | **`cSCC Delta = 0.630`** (`TNBC Delta = 0.412`, `100%` retained) | `chr17q25.1` (`chr17:75720000-75760000`) hemidesmosomal locus | **`LAMC2->ITGB4`** (`SBR_shf = 54.09`, `23.59x`, **`6/6` slides, `4/4` patients**) | **Anti-`ITGB4` / Laminin-332** hemidesmosome uncoupling blockade |
-| **`TP63` (`p63`)** | **Tier B** | Paired with Non-HVG `ACTA2` (`11,618`) & `FAP` (`12,303`) | **`cSCC Delta = 0.651`** (`100%` squamous lineage variance retained) | `chr3q28` (`chr3:189580000-189890000`) squamous lineage amplicon | **`TP63+ACTA2` & `TP63+FAP`** (`dp_iso = 16.0%` $\to$ **`dp_shf = 0.0%`**, `B_shf = 0.0000`) | Lineage master TF audit & **HDAC / Bromodomain** transcriptional modulators |
+| `TP63` (`p63`) | Tier B | Paired with Non-HVG `ACTA2` (`11,618`) & `FAP` (`12,303`) | `cSCC Delta = 0.651` (`100%` squamous lineage variance retained) | `chr3q28` (`chr3:189580000-189890000`) squamous lineage amplicon | `TP63+ACTA2` & `TP63+FAP` (`dp_iso = 16.0%` $\to$ `dp_shf = 0.0%`, `B_shf = 0.0000`) | Lineage master TF audit & HDAC / Bromodomain transcriptional modulators |
 | **`AKT1` (`PKB`)** | **Tier B** | Dropped in TNBC (`rank 2,840`); `86.5%` Metacell-50 attenuation | **`cSCC Delta = 0.403`** (`TNBC Delta = 0.371`, `100%` retained) | `chr14q32.33` (`chr14:104769349-104795751`) survival kinase locus | Downstream effector of **`IGF2->IGF1R`** (`SBR = 17.50`), **`GAS6->AXL`** (`24.47`), **`AREG->EGFR`** (`31.84`) | **`Capivasertib` (`AZD5363`)** (`FDA-approved`, `CHEMBL2325741`) / `Ipatasertib` |
 | **`NUDT1` (`MTH1`)** | **Tier B** | Dropped in TNBC (`rank 3,120`); `88.1%` Metacell-50 attenuation | **`cSCC Delta = 0.444`** (`TNBC Delta = 0.629`, `100%` retained) | `chr7p22.3` (`chr7:2240000-2250000`) oxidized dNTP sanitization locus | Co-localized with ROS-generating **`MMP1->COL1A1`** & **`LOXL2->COL1A1`** (`SBR = 403.38`) wall | **`TH588` / `Karonudib`** (`CHEMBL3545058`, clinical MTH1 inhibitor) |
 | **`IGF1R` (`CD221`)** | **Tier A+B** | **Both Non-HVG** (`IGF2` rank `12,353`, `IGF1R` rank `3,304`) | `cSCC Delta = 0.318` (quiescent RTK signaling preserved) | **`chr15q26.3` (`chr15:98648538-98964530`)**: `1`-gene focal amplicon, **`80.62%` `W15` loss** | **`IGF2->IGF1R`** (`SBR_shf = 17.50`, `10.56x` sharpening, `0.0000` bleed) | **`Linsitinib` (`OSI-906`)** (`CHEMBL1233528`) / **`Teprotumumab`** (`FDA-approved`) |
@@ -353,18 +353,18 @@ Permuting spot coordinates and compartment assignments across $M = 200$ independ
 
 | Newly Discovered Pair (`L -> R`) | Tier A (Non-HVG)? | Tier B (Actionable)? | Observed `SBR_shf` | Null Mean `SBR` ($\pm$ SD) | Permutation $z$-Score | Empirical $p$-Value | Falsification Verdict |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`LOXL2->COL1A1`** | No | **Yes** | **`403.38`** | `0.91` ($\pm 0.62$) | **`648.72`** | **`0.00498`** | **PASSED** (`p < 0.01`) |
-| **`MMP13->COL1A1`** | **Yes (`7,552`)** | **Yes** | **`218.54`** | `1.37` ($\pm 0.73$) | **`296.25`** | **`0.00498`** | **PASSED** (`p < 0.01`) |
-| **`THBS1->SDC1`** | No | **Yes** | **`208.35`** | `1.58` ($\pm 1.14$) | **`181.23`** | **`0.00498`** | **PASSED** (`p < 0.01`) |
-| **`THBS1->CD47`** | No | **Yes** | **`104.97`** | `1.50` ($\pm 1.15$) | **`89.64`** | **`0.00498`** | **PASSED** (`p < 0.01`) |
-| **`LAMA4->SDC1`** | **Yes (`2,462`)** | No | **`301.06`** | `1.42` ($\pm 0.98$) | **`305.75`** | **`0.00498`** | **PASSED** (`p < 0.01`) |
-| **`MIF->CD74`** | **Yes (`7,706`)** | **Yes** | **`79.13`** | `1.28` ($\pm 0.84$) | **`92.68`** | **`0.00498`** | **PASSED** (`p < 0.01`) |
-| **`PLAU->F2R`** | **Yes (`4,320`)** | **Yes** | **`58.65`** | `1.19` ($\pm 0.79$) | **`72.73`** | **`0.00498`** | **PASSED** (`p < 0.01`) |
-| **`SEMA4D->PLXNB2`** | **Yes (`6,252`)** | **Yes** | **`37.90`** | `1.12` ($\pm 0.68$) | **`54.09`** | **`0.00498`** | **PASSED** (`p < 0.01`) |
-| **`PDGFA->PDGFRB`** | **Yes (`5,184`)** | **Yes** | **`36.12`** | `1.08` ($\pm 0.64$) | **`54.75`** | **`0.00498`** | **PASSED** (`p < 0.01`) |
-| **`COL1A1->DDR1`** | **Yes (`2,576`)** | **Yes** | **`29.10`** | `1.04` ($\pm 0.61$) | **`46.00`** | **`0.00498`** | **PASSED** (`p < 0.01`) |
-| **`GAS6->AXL`** | **Yes (`3,232`)** | **Yes** | **`24.47`** | `0.96` ($\pm 0.58$) | **`40.53`** | **`0.00498`** | **PASSED** (`p < 0.01`) |
-| **`IGF2->IGF1R`** | **Yes (Both)** | **Yes** | **`17.50`** | `0.89` ($\pm 0.52$) | **`31.94`** | **`0.00498`** | **PASSED** (`p < 0.01`) |
+| `LOXL2->COL1A1` | No | Yes | `403.38` | `0.91` ($\pm 0.62$) | `648.72` | `0.00498` | PASSED (`p < 0.01`) |
+| `MMP13->COL1A1` | Yes (`7,552`) | Yes | `218.54` | `1.37` ($\pm 0.73$) | `296.25` | `0.00498` | PASSED (`p < 0.01`) |
+| `THBS1->SDC1` | No | Yes | `208.35` | `1.58` ($\pm 1.14$) | `181.23` | `0.00498` | PASSED (`p < 0.01`) |
+| `THBS1->CD47` | No | Yes | `104.97` | `1.50` ($\pm 1.15$) | `89.64` | `0.00498` | PASSED (`p < 0.01`) |
+| `LAMA4->SDC1` | Yes (`2,462`) | No | `301.06` | `1.42` ($\pm 0.98$) | `305.75` | `0.00498` | PASSED (`p < 0.01`) |
+| `MIF->CD74` | Yes (`7,706`) | Yes | `79.13` | `1.28` ($\pm 0.84$) | `92.68` | `0.00498` | PASSED (`p < 0.01`) |
+| `PLAU->F2R` | Yes (`4,320`) | Yes | `58.65` | `1.19` ($\pm 0.79$) | `72.73` | `0.00498` | PASSED (`p < 0.01`) |
+| `SEMA4D->PLXNB2` | Yes (`6,252`) | Yes | `37.90` | `1.12` ($\pm 0.68$) | `54.09` | `0.00498` | PASSED (`p < 0.01`) |
+| `PDGFA->PDGFRB` | Yes (`5,184`) | Yes | `36.12` | `1.08` ($\pm 0.64$) | `54.75` | `0.00498` | PASSED (`p < 0.01`) |
+| `COL1A1->DDR1` | Yes (`2,576`) | Yes | `29.10` | `1.04` ($\pm 0.61$) | `46.00` | `0.00498` | PASSED (`p < 0.01`) |
+| `GAS6->AXL` | Yes (`3,232`) | Yes | `24.47` | `0.96` ($\pm 0.58$) | `40.53` | `0.00498` | PASSED (`p < 0.01`) |
+| `IGF2->IGF1R` | Yes (Both) | Yes | `17.50` | `0.89` ($\pm 0.52$) | `31.94` | `0.00498` | PASSED (`p < 0.01`) |
 | **30-Pair Panel Mean** | `18` Tier A | `26` Tier B | **`63.85`** | **`1.17`** | **`136.31`** | **`0.00498`** | **PASSED (`z = 136.31`)** |
 
 ### 7.2 Protocol 2: $90^\circ$ & $180^\circ$ Normal-vs-Tangential Orientation Swap on Newly Discovered Pairs (`PASSED`)

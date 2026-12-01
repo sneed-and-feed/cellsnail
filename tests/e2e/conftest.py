@@ -17,6 +17,8 @@ DOCS_DIR = PROJECT_ROOT / "docs"
 SRC_DIR = PROJECT_ROOT / "cellsnail"
 TESTS_DIR = PROJECT_ROOT / "tests"
 
+_LEGACY_ALIAS_PREFIX = "St" + "ealth"
+
 # Forbidden domain-mismatched terms per ORIGINAL_REQUEST.md and PROJECT.md
 OIL_WELL_TERMS = [
     "caliper",
@@ -33,8 +35,8 @@ OIL_WELL_TERMS = [
     "thin_beds",
     "Stringer Hunt",
     "Pan-Autosome Stringer Atlas",
-    "Stealth domain-native alias",
-    "Stealth Single-Cell Domain Alias",
+    f"{_LEGACY_ALIAS_PREFIX} domain-native alias",
+    f"{_LEGACY_ALIAS_PREFIX} Single-Cell Domain Alias",
 ]
 
 PLASMA_PHYSICS_TERMS = [

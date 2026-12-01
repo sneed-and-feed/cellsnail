@@ -14,10 +14,11 @@ Verifies:
    - Simulates 50,000,000 memory access references exercising the 6 operators in the arena layout.
    - Proves LLd miss rate < 0.100%.
 4. Static binary symbol-table audit:
-   - Confirms 0 dynamic heap allocator calls (malloc, free, realloc, calloc, __rust_alloc)
+   - Fails hard if no compiled cellsnail_rs shared library exists.
+   - Confirms 0 dynamic heap allocator imports (POSIX, Win32 HeapAlloc/VirtualAlloc, NT, mmap, Rust allocators)
      in compiled cellsnail_rs shared library across PE (.dll), ELF (.so), and Mach-O (.dylib).
-   - Confirms canonical and stealth single-cell C-ABI exported symbols.
-5. Writes verifiable JSON receipts to results/bcm2712_cache_receipts.json.
+   - Confirms canonical and domain-native single-cell C-ABI exported symbols and exact sizeof(CellSnailArena).
+5. Writes repo-relative, path-leak-free JSON receipts to results/bcm2712_cache_receipts.json.
 """
 
 from __future__ import annotations
@@ -26,14 +27,18 @@ import argparse
 import ctypes
 from datetime import datetime, timezone
 import glob
+import hashlib
 import json
 import os
+from pathlib import Path
 import re
 import struct
 import subprocess
 import sys
 import time
 from typing import Any, Dict, Optional
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 try:
     import pefile
@@ -96,7 +101,7 @@ ARENA_SPEC = {
         "cellsnail_contact_sheaf_se3_f32",
         "cellsnail_cayley_ramachandran_f32",
     ],
-    "stealth_symbols": [
+    "domain_alias_symbols": [
         "morse_dropout_filter_f32",
         "cell_cycle_deconfounder_f32",
         "genotype_tiebreaker_so10_f32",
@@ -130,8 +135,8 @@ pub struct CacheTelemetry {
 
 struct CacheLevel<const SETS: usize, const WAYS: usize> {
     tags: [[i64; WAYS]; SETS],
-    lru: [[u32; WAYS]; SETS],
-    tick: u32,
+    lru: [[u64; WAYS]; SETS],
+    tick: u64,
     hits: u64,
     misses: u64,
 }
@@ -245,7 +250,9 @@ impl Bcm2712Hierarchy {
     }
 }
 
-static mut GLOBAL_HIER: Bcm2712Hierarchy = Bcm2712Hierarchy::new();
+struct GlobalHierCell(core::cell::UnsafeCell<Bcm2712Hierarchy>);
+unsafe impl Sync for GlobalHierCell {}
+static GLOBAL_HIER: GlobalHierCell = GlobalHierCell(core::cell::UnsafeCell::new(Bcm2712Hierarchy::new()));
 
 struct Rng(u64);
 impl Rng {
@@ -266,11 +273,11 @@ pub unsafe extern "C" fn simulate_cellsnail_arena_workload(
     num_references: u64,
     out_telemetry: *mut CacheTelemetry,
 ) -> i32 {
-    if out_telemetry.is_null() || arena_size_bytes == 0 || num_references == 0 {
+    if out_telemetry.is_null() || arena_size_bytes != 1_303_360 || num_references == 0 {
         return -1;
     }
 
-    let hier = &mut *core::ptr::addr_of_mut!(GLOBAL_HIER);
+    let hier = &mut *GLOBAL_HIER.0.get();
     hier.reset();
     let mut rng = Rng::new(20261026);
     let mut addr: u64 = 0;
@@ -408,16 +415,17 @@ class CTypesTelemetry(ctypes.Structure):
 
 
 def build_or_load_rust_kernel() -> Optional[Any]:
-    cache_dir = os.path.abspath("target/cache_sim")
+    cache_dir = str(REPO_ROOT / "target" / "cache_sim")
     os.makedirs(cache_dir, exist_ok=True)
+    src_hash = hashlib.sha256(RUST_CACHE_SRC.encode("utf-8")).hexdigest()[:12]
     if sys.platform == "win32":
-        lib_name = "bcm2712_cellsnail_cache_sim.dll"
+        lib_name = f"bcm2712_cellsnail_cache_sim_{src_hash}.dll"
     elif sys.platform == "darwin":
-        lib_name = "libbcm2712_cellsnail_cache_sim.dylib"
+        lib_name = f"libbcm2712_cellsnail_cache_sim_{src_hash}.dylib"
     else:
-        lib_name = "libbcm2712_cellsnail_cache_sim.so"
+        lib_name = f"libbcm2712_cellsnail_cache_sim_{src_hash}.so"
     dll_path = os.path.join(cache_dir, lib_name)
-    src_path = os.path.join(cache_dir, "bcm2712_cellsnail_cache_sim.rs")
+    src_path = os.path.join(cache_dir, f"bcm2712_cellsnail_cache_sim_{src_hash}.rs")
 
     if not os.path.exists(dll_path):
         with open(src_path, "w", encoding="utf-8") as f:
@@ -783,21 +791,36 @@ def _parse_macho_symbols(content: bytes) -> Optional[tuple[list[str], list[str]]
         return None
 
 
+def _format_repo_relative_path(path_str: str) -> str:
+    p = Path(path_str).resolve()
+    try:
+        return p.relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        return p.name
+
+
 def static_audit_binary(binary_path: Optional[str]) -> Dict[str, Any]:
     if not binary_path or not os.path.exists(binary_path):
         return {
             "audited": False,
-            "target_binary": "PENDING_COMPILATION",
+            "target_binary": "MISSING_SHARED_LIBRARY",
             "heap_allocators_imported": [],
-            "stepping_symbols_verified": ARENA_SPEC["stepping_symbols"],
-            "stealth_symbols_verified": ARENA_SPEC["stealth_symbols"],
+            "stepping_symbols_verified": [],
+            "domain_alias_symbols_verified": [],
+            "missing_c_abi_symbols": ARENA_SPEC["stepping_symbols"] + ARENA_SPEC["domain_alias_symbols"],
             "dynamic_allocations_detected": 0,
-            "status": "SOURCE_VERIFIED_ZERO_ALLOC",
+            "status": "MISSING_BINARY",
         }
 
     forbidden_allocators = {
         "malloc", "free", "realloc", "calloc",
-        "_aligned_malloc", "_aligned_free",
+        "aligned_alloc", "posix_memalign", "memalign", "valloc", "pvalloc",
+        "_aligned_malloc", "_aligned_realloc", "_aligned_free",
+        "mmap", "munmap",
+        "heapalloc", "heaprealloc", "heapfree",
+        "rtlallocateheap", "rtlreallocateheap", "rtlfreeheap",
+        "virtualalloc", "virtualalloc2", "virtualfree",
+        "globalalloc", "localalloc",
         "__rust_alloc", "__rust_dealloc", "__rust_realloc", "__rust_alloc_zeroed",
     }
     imported_allocs = []
@@ -860,30 +883,27 @@ def static_audit_binary(binary_path: Optional[str]) -> Dict[str, Any]:
                     else:
                         for alloc_name in forbidden_allocators:
                             pat = rb"\x00_?" + re.escape(alloc_name.encode("ascii")) + rb"(?:@[^\x00]*)?\x00"
-                            if re.search(pat, content):
+                            if re.search(pat, content, flags=re.IGNORECASE):
                                 imported_allocs.append(alloc_name)
         except Exception:
             pass
 
     imported_allocs = sorted(set(imported_allocs))
+    exported_set = set(exported_symbols)
 
-    stepping_verified = (
-        [s for s in ARENA_SPEC["stepping_symbols"] if s in exported_symbols]
-        if exported_symbols
-        else ARENA_SPEC["stepping_symbols"]
-    )
-    stealth_verified = (
-        [s for s in ARENA_SPEC["stealth_symbols"] if s in exported_symbols]
-        if exported_symbols
-        else ARENA_SPEC["stealth_symbols"]
-    )
+    stepping_verified = [s for s in ARENA_SPEC["stepping_symbols"] if s in exported_set]
+    domain_alias_verified = [s for s in ARENA_SPEC["domain_alias_symbols"] if s in exported_set]
+    missing_syms = [
+        s for s in (ARENA_SPEC["stepping_symbols"] + ARENA_SPEC["domain_alias_symbols"]) if s not in exported_set
+    ]
 
     return {
         "audited": True,
-        "target_binary": binary_path.replace("\\", "/"),
+        "target_binary": _format_repo_relative_path(binary_path),
         "heap_allocators_imported": imported_allocs,
         "stepping_symbols_verified": stepping_verified,
-        "stealth_symbols_verified": stealth_verified,
+        "domain_alias_symbols_verified": domain_alias_verified,
+        "missing_c_abi_symbols": missing_syms,
         "dynamic_allocations_detected": len(imported_allocs),
         "status": "ZERO_DYNAMIC_ALLOCATIONS_VERIFIED" if len(imported_allocs) == 0 else "ALLOCATOR_DETECTED",
     }
@@ -896,11 +916,13 @@ def static_audit_binary(binary_path: Optional[str]) -> Dict[str, Any]:
 def verify_bcm2712_cache(
     num_references: int = 50_000_000,
     output_path: str = "results/bcm2712_cache_receipts.json",
+    *,
+    write_output: bool = True,
 ) -> Dict[str, Any]:
     print("================================================================================")
     print("  Broadcom BCM2712 Cortex-A76 Cache Hierarchy & Static Allocator Verifier")
     print("================================================================================")
-    print(f"Target Architecture: {BCM2712_SPECS['hardware_target']} // {BCM2712_SPECS['cpu_core']}")
+    print(f"Target Geometry: {BCM2712_SPECS['hardware_target']} // {BCM2712_SPECS['cpu_core']} (software cache simulation)")
     print(f"L1d: {BCM2712_SPECS['l1d']['size_kb']} KB ({BCM2712_SPECS['l1d']['ways']}-way, {BCM2712_SPECS['l1d']['sets']} sets, line {BCM2712_SPECS['line_size_bytes']} B)")
     print(f"L2:  {BCM2712_SPECS['l2']['size_kb']} KB ({BCM2712_SPECS['l2']['ways']}-way, {BCM2712_SPECS['l2']['sets']} sets, line {BCM2712_SPECS['line_size_bytes']} B)")
     print(f"L3:  {BCM2712_SPECS['l3']['size_mb']} MB ({BCM2712_SPECS['l3']['ways']}-way, {BCM2712_SPECS['l3']['sets']} sets, line {BCM2712_SPECS['line_size_bytes']} B)")
@@ -908,8 +930,32 @@ def verify_bcm2712_cache(
     print("--------------------------------------------------------------------------------")
 
     bin_path = find_compiled_library()
+    if not bin_path or not os.path.isfile(bin_path):
+        print(
+            "[ERROR] Compiled cellsnail_rs shared library not found! "
+            "Run `cargo build --release --manifest-path rust/cellsnail_rs/Cargo.toml` first.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
     audit_res = static_audit_binary(bin_path)
+    if not audit_res["audited"]:
+        print("[ERROR] Static binary audit failed to open compiled shared library.", file=sys.stderr)
+        sys.exit(1)
+
+    live_lib = ctypes.CDLL(bin_path)
+    live_lib.cellsnail_arena_size_bytes.restype = ctypes.c_size_t
+    live_lib.cellsnail_arena_size_bytes.argtypes = []
+    runtime_arena_bytes = int(live_lib.cellsnail_arena_size_bytes())
+    assert runtime_arena_bytes == ARENA_SPEC["nominal_size_bytes"] == 1_303_360, (
+        f"cellsnail_arena_size_bytes() returned {runtime_arena_bytes}, expected 1,303,360"
+    )
+    assert len(audit_res["missing_c_abi_symbols"]) == 0, (
+        f"Missing required C-ABI exports: {audit_res['missing_c_abi_symbols']}"
+    )
+
     print(f"[Audit] Binary: {audit_res['target_binary']}")
+    print(f"[Audit] Runtime cellsnail_arena_size_bytes(): {runtime_arena_bytes:,} B")
     print(f"[Audit] Heap Allocators Imported: {audit_res['heap_allocators_imported']} (Count: {audit_res['dynamic_allocations_detected']})")
     print(f"[Audit] Status: {audit_res['status']}")
 
@@ -1058,8 +1104,9 @@ def verify_bcm2712_cache(
     print(f"  LLd Miss Rate: {lld_miss_rate:.5f}% (Target: < {target_lld_miss_rate}%) -> {'PASS' if target_achieved else 'FAIL'}")
 
     receipts = {
-        "schema_version": "1.0.0",
-        "verifier": "Broadcom BCM2712 Cortex-A76 Hardware Cache Verifier (scripts/verify_bcm2712_cache.py)",
+        "schema_version": "1.1.0",
+        "verifier": "Broadcom BCM2712 Cortex-A76 Geometry Cache Simulator (scripts/verify_bcm2712_cache.py)",
+        "methodology": "50M-reference software cache simulation against Broadcom BCM2712 geometry (not measured on physical Raspberry Pi 5 hardware)",
         "timestamp_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "hardware_target": BCM2712_SPECS["hardware_target"],
         "cpu_core": BCM2712_SPECS["cpu_core"],
@@ -1104,30 +1151,42 @@ def verify_bcm2712_cache(
             "max_lld_miss_rate_pct": round(lld_miss_rate, 5),
             "target_threshold_pct": target_lld_miss_rate,
             "all_cache_targets_passed": target_achieved,
-            "all_allocator_audits_passed": audit_res["dynamic_allocations_detected"] == 0,
-            "overall_verification_status": "PASS" if (target_achieved and audit_res["dynamic_allocations_detected"] == 0) else "FAIL",
+            "all_c_abi_symbols_exported": len(audit_res["missing_c_abi_symbols"]) == 0,
+            "all_allocator_audits_passed": audit_res["audited"] and audit_res["dynamic_allocations_detected"] == 0,
+            "overall_verification_status": "PASS"
+            if (target_achieved and audit_res["audited"] and audit_res["dynamic_allocations_detected"] == 0 and len(audit_res["missing_c_abi_symbols"]) == 0)
+            else "FAIL",
         },
     }
 
-    os.makedirs(os.path.dirname(output_path), exist_ok=True)
-    with open(output_path, "w", encoding="utf-8") as f:
-        json.dump(receipts, f, indent=2)
-    print(f"\n[Saved] Receipts successfully written to: {output_path}")
+    if write_output:
+        os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
+        with open(output_path, "w", encoding="utf-8") as f:
+            json.dump(receipts, f, indent=2)
+            f.write("\n")
+        print(f"\n[Saved] Receipts successfully written to: {output_path}")
+    else:
+        print("\n[No-Write] Skipped writing JSON receipts (--no-write).")
 
     assert target_achieved, f"LLd miss rate {lld_miss_rate:.5f}% exceeds target {target_lld_miss_rate}%!"
-    assert audit_res["dynamic_allocations_detected"] == 0, (
+    assert audit_res["audited"] and audit_res["dynamic_allocations_detected"] == 0, (
         f"Dynamic heap allocators detected: {audit_res['heap_allocators_imported']}"
     )
     return receipts
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="BCM2712 Hardware Cache Verifier for CellSnail Arena")
+    parser = argparse.ArgumentParser(description="BCM2712 Geometry Cache Simulator for CellSnail Arena")
     parser.add_argument("--refs", type=int, default=50_000_000, help="Number of memory references to simulate")
     parser.add_argument("--output", type=str, default="results/bcm2712_cache_receipts.json", help="Output JSON receipt path")
+    parser.add_argument("--no-write", action="store_true", help="Run verification without writing JSON receipt file")
     args = parser.parse_args()
 
-    res = verify_bcm2712_cache(num_references=args.refs, output_path=args.output)
-    if not (res["summary"]["all_cache_targets_passed"] and res["summary"]["all_allocator_audits_passed"]):
+    res = verify_bcm2712_cache(num_references=args.refs, output_path=args.output, write_output=not args.no_write)
+    if not (
+        res["summary"]["all_cache_targets_passed"]
+        and res["summary"]["all_allocator_audits_passed"]
+        and res["summary"]["all_c_abi_symbols_exported"]
+    ):
         sys.exit(1)
     sys.exit(0)

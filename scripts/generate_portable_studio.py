@@ -554,6 +554,8 @@ def generate_studio_html() -> str:
         "summary": sanitize_for_json(summary_data)
     }
     payload_json = json.dumps(embedded_payload, separators=(',', ':'), allow_nan=False)
+    header_path = ROOT / "rust" / "cellsnail_rs" / "include" / "cellsnail_rs.h"
+    c_header_json = json.dumps(header_path.read_text(encoding="utf-8"))
 
     html_template = f"""<!DOCTYPE html>
 <html lang="en">
@@ -1060,6 +1062,16 @@ html, body {{
   cursor: pointer;
   box-shadow: 0 0 6px var(--cyan);
 }}
+@media (max-width: 1100px) {{
+  html, body {{ height: auto; min-height: 100vh; overflow-y: auto; }}
+  .workspace-grid {{ grid-template-columns: 1fr; grid-template-rows: auto; }}
+  .quad {{ min-height: 320px; }}
+  .header-bar {{ flex-wrap: wrap; gap: 8px; }}
+}}
+@media (max-width: 640px) {{
+  .stat-card-row {{ grid-template-columns: 1fr; }}
+  .header-metrics {{ display: none; }}
+}}
 </style>
 </head>
 <body>
@@ -1233,6 +1245,7 @@ html, body {{
       </div>
       <div class="quad-tools">
         <button class="btn" id="btn-export-telemetry">Export JSON</button>
+        <button class="btn" id="btn-export-header" title="Download C99/C11 cellsnail_rs.h Header">Export .h</button>
       </div>
     </div>
     <div class="quad-body">
@@ -2101,14 +2114,42 @@ function renderQuad1() {{
   }}
 }}
 
-// Orbit drag controls attached to Quad 1 Body
+// Pointer Events (mouse + touch orbit/pan + pinch-zoom) attached to Quad 1 Body
 const quad1Body = document.getElementById("quad-1-body");
-quad1Body.onmousedown = (e) => {{
-  STATE.mouse.dragging = true;
-  STATE.mouse.lastX = e.clientX;
-  STATE.mouse.lastY = e.clientY;
-}};
-window.onmousemove = (e) => {{
+quad1Body.style.touchAction = "none";
+const activePointers = new Map();
+let pinchPrevDist = null;
+
+quad1Body.addEventListener("pointerdown", (e) => {{
+  activePointers.set(e.pointerId, {{ x: e.clientX, y: e.clientY }});
+  if (quad1Body.setPointerCapture) {{
+    try {{ quad1Body.setPointerCapture(e.pointerId); }} catch (_) {{}}
+  }}
+  if (activePointers.size === 1) {{
+    STATE.mouse.dragging = true;
+    STATE.mouse.lastX = e.clientX;
+    STATE.mouse.lastY = e.clientY;
+    pinchPrevDist = null;
+  }} else if (activePointers.size === 2) {{
+    const pts = Array.from(activePointers.values());
+    pinchPrevDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+  }}
+}});
+
+quad1Body.addEventListener("pointermove", (e) => {{
+  if (!activePointers.has(e.pointerId)) return;
+  activePointers.set(e.pointerId, {{ x: e.clientX, y: e.clientY }});
+  if (activePointers.size === 2) {{
+    const pts = Array.from(activePointers.values());
+    const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    if (pinchPrevDist !== null) {{
+      STATE.camera.distance = Math.max(1.5, Math.min(15.0, STATE.camera.distance - (dist - pinchPrevDist) * 0.015));
+      document.getElementById("hud-dist").textContent = STATE.camera.distance.toFixed(1);
+      redrawNow();
+    }}
+    pinchPrevDist = dist;
+    return;
+  }}
   if (!STATE.mouse.dragging) return;
   const dx = e.clientX - STATE.mouse.lastX;
   const dy = e.clientY - STATE.mouse.lastY;
@@ -2125,14 +2166,47 @@ window.onmousemove = (e) => {{
     document.getElementById("hud-yaw").textContent = Math.round(STATE.camera.yaw * 57.3) + "°";
   }}
   redrawNow();
-}};
-window.onmouseup = () => {{ STATE.mouse.dragging = false; }};
+}});
+
+function endQuad1Pointer(e) {{
+  activePointers.delete(e.pointerId);
+  if (activePointers.size < 2) pinchPrevDist = null;
+  if (activePointers.size === 0) STATE.mouse.dragging = false;
+}}
+quad1Body.addEventListener("pointerup", endQuad1Pointer);
+quad1Body.addEventListener("pointercancel", endQuad1Pointer);
+
 quad1Body.onwheel = (e) => {{
   e.preventDefault();
   STATE.camera.distance = Math.max(1.5, Math.min(15.0, STATE.camera.distance + e.deltaY * 0.004));
   document.getElementById("hud-dist").textContent = STATE.camera.distance.toFixed(1);
   redrawNow();
 }};
+
+window.addEventListener("keydown", (e) => {{
+  if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
+  if (e.code === "KeyR") {{
+    STATE.camera.yaw = 0.6;
+    STATE.camera.pitch = 0.35;
+    STATE.camera.distance = 4.2;
+    STATE.camera.panX = 0;
+    STATE.camera.panY = 0;
+    document.getElementById("hud-pitch").textContent = Math.round(STATE.camera.pitch * 57.3) + "°";
+    document.getElementById("hud-yaw").textContent = Math.round(STATE.camera.yaw * 57.3) + "°";
+    document.getElementById("hud-dist").textContent = STATE.camera.distance.toFixed(1);
+    redrawNow();
+  }} else if (e.code === "KeyG" && toggleRendererBtn) {{
+    toggleRendererBtn.click();
+  }} else if (e.code === "ArrowLeft") {{
+    STATE.camera.yaw -= 0.12;
+    document.getElementById("hud-yaw").textContent = Math.round(STATE.camera.yaw * 57.3) + "°";
+    redrawNow();
+  }} else if (e.code === "ArrowRight") {{
+    STATE.camera.yaw += 0.12;
+    document.getElementById("hud-yaw").textContent = Math.round(STATE.camera.yaw * 57.3) + "°";
+    redrawNow();
+  }}
+}});
 
 /* =========================================================================
    QUAD 2: SUBCLONAL ULTRAMETRIC PHYLOGENY & 10-STATE GENOTYPE TRIAD
@@ -2525,11 +2599,25 @@ document.getElementById("btn-export-telemetry").onclick = () => {{
   URL.revokeObjectURL(url);
 }};
 
+const CELLSNAIL_HEADER_SRC = {c_header_json};
+const btnExportHeader = document.getElementById("btn-export-header");
+if (btnExportHeader) {{
+  btnExportHeader.onclick = () => {{
+    const blob = new Blob([CELLSNAIL_HEADER_SRC], {{ type: "text/plain" }});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "cellsnail_rs.h";
+    a.click();
+    URL.revokeObjectURL(url);
+  }};
+}}
+
 /* =========================================================================
    CANVAS RESIZING & SYNCHRONOUS RENDER LOOP
    ========================================================================= */
 function resizeCanvases() {{
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = Math.min(2.0, window.devicePixelRatio || 1);
 
   [canvas3D_gl, canvas3D_2d, canvasTree, canvasCNV].forEach(canv => {{
     const parent = canv.parentElement;

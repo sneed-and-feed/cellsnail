@@ -503,6 +503,16 @@ html, body {
   cursor: pointer;
   box-shadow: 0 0 6px var(--cyan);
 }
+@media (max-width: 1100px) {
+  html, body { height: auto; min-height: 100vh; overflow-y: auto; }
+  .workspace-grid { grid-template-columns: 1fr; grid-template-rows: auto; }
+  .quad { min-height: 320px; }
+  .header-bar { flex-wrap: wrap; gap: 8px; }
+}
+@media (max-width: 640px) {
+  .stat-card-row { grid-template-columns: 1fr; }
+  .header-metrics { display: none; }
+}
 </style>
 </head>
 <body>
@@ -676,6 +686,7 @@ html, body {
       </div>
       <div class="quad-tools">
         <button class="btn" id="btn-export-telemetry">Export JSON</button>
+        <button class="btn" id="btn-export-header" title="Download C99/C11 cellsnail_rs.h Header">Export .h</button>
       </div>
     </div>
     <div class="quad-body">
@@ -1544,14 +1555,42 @@ function renderQuad1() {
   }
 }
 
-// Orbit drag controls attached to Quad 1 Body
+// Pointer Events (mouse + touch orbit/pan + pinch-zoom) attached to Quad 1 Body
 const quad1Body = document.getElementById("quad-1-body");
-quad1Body.onmousedown = (e) => {
-  STATE.mouse.dragging = true;
-  STATE.mouse.lastX = e.clientX;
-  STATE.mouse.lastY = e.clientY;
-};
-window.onmousemove = (e) => {
+quad1Body.style.touchAction = "none";
+const activePointers = new Map();
+let pinchPrevDist = null;
+
+quad1Body.addEventListener("pointerdown", (e) => {
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (quad1Body.setPointerCapture) {
+    try { quad1Body.setPointerCapture(e.pointerId); } catch (_) {}
+  }
+  if (activePointers.size === 1) {
+    STATE.mouse.dragging = true;
+    STATE.mouse.lastX = e.clientX;
+    STATE.mouse.lastY = e.clientY;
+    pinchPrevDist = null;
+  } else if (activePointers.size === 2) {
+    const pts = Array.from(activePointers.values());
+    pinchPrevDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+  }
+});
+
+quad1Body.addEventListener("pointermove", (e) => {
+  if (!activePointers.has(e.pointerId)) return;
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activePointers.size === 2) {
+    const pts = Array.from(activePointers.values());
+    const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    if (pinchPrevDist !== null) {
+      STATE.camera.distance = Math.max(1.5, Math.min(15.0, STATE.camera.distance - (dist - pinchPrevDist) * 0.015));
+      document.getElementById("hud-dist").textContent = STATE.camera.distance.toFixed(1);
+      redrawNow();
+    }
+    pinchPrevDist = dist;
+    return;
+  }
   if (!STATE.mouse.dragging) return;
   const dx = e.clientX - STATE.mouse.lastX;
   const dy = e.clientY - STATE.mouse.lastY;
@@ -1568,14 +1607,47 @@ window.onmousemove = (e) => {
     document.getElementById("hud-yaw").textContent = Math.round(STATE.camera.yaw * 57.3) + "°";
   }
   redrawNow();
-};
-window.onmouseup = () => { STATE.mouse.dragging = false; };
+});
+
+function endQuad1Pointer(e) {
+  activePointers.delete(e.pointerId);
+  if (activePointers.size < 2) pinchPrevDist = null;
+  if (activePointers.size === 0) STATE.mouse.dragging = false;
+}
+quad1Body.addEventListener("pointerup", endQuad1Pointer);
+quad1Body.addEventListener("pointercancel", endQuad1Pointer);
+
 quad1Body.onwheel = (e) => {
   e.preventDefault();
   STATE.camera.distance = Math.max(1.5, Math.min(15.0, STATE.camera.distance + e.deltaY * 0.004));
   document.getElementById("hud-dist").textContent = STATE.camera.distance.toFixed(1);
   redrawNow();
 };
+
+window.addEventListener("keydown", (e) => {
+  if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
+  if (e.code === "KeyR") {
+    STATE.camera.yaw = 0.6;
+    STATE.camera.pitch = 0.35;
+    STATE.camera.distance = 4.2;
+    STATE.camera.panX = 0;
+    STATE.camera.panY = 0;
+    document.getElementById("hud-pitch").textContent = Math.round(STATE.camera.pitch * 57.3) + "°";
+    document.getElementById("hud-yaw").textContent = Math.round(STATE.camera.yaw * 57.3) + "°";
+    document.getElementById("hud-dist").textContent = STATE.camera.distance.toFixed(1);
+    redrawNow();
+  } else if (e.code === "KeyG" && toggleRendererBtn) {
+    toggleRendererBtn.click();
+  } else if (e.code === "ArrowLeft") {
+    STATE.camera.yaw -= 0.12;
+    document.getElementById("hud-yaw").textContent = Math.round(STATE.camera.yaw * 57.3) + "°";
+    redrawNow();
+  } else if (e.code === "ArrowRight") {
+    STATE.camera.yaw += 0.12;
+    document.getElementById("hud-yaw").textContent = Math.round(STATE.camera.yaw * 57.3) + "°";
+    redrawNow();
+  }
+});
 
 /* =========================================================================
    QUAD 2: SUBCLONAL ULTRAMETRIC PHYLOGENY & 10-STATE GENOTYPE TRIAD
@@ -1968,11 +2040,25 @@ document.getElementById("btn-export-telemetry").onclick = () => {
   URL.revokeObjectURL(url);
 };
 
+const CELLSNAIL_HEADER_SRC = "/**\n * @file cellsnail_rs.h\n * @brief C-ABI header for Cellsnail #![no_std] Rust SIMD library.\n *\n * Exposes 1D chromosomal coordinate filtering C-ABI symbols,\n * genomic coordinate validation, and static arena geometry.\n *\n * License: CC0-1.0\n */\n\n#ifndef CELLSNAIL_RS_H\n#define CELLSNAIL_RS_H\n\n#include <stddef.h>\n#include <stdint.h>\n\n#ifdef __cplusplus\nextern \"C\" {\n#endif\n\n/* 64-byte cache-line alignment macros for C11, C++11, MSVC, GCC, and Clang */\n#if defined(__cplusplus) && (__cplusplus >= 201103L)\n  #define CELLSNAIL_ALIGN64 alignas(64)\n  #define CELLSNAIL_STRUCT_ALIGN64 alignas(64)\n  #define CELLSNAIL_MEMBER_ALIGN64\n#elif defined(_MSC_VER)\n  #define CELLSNAIL_ALIGN64 __declspec(align(64))\n  #define CELLSNAIL_STRUCT_ALIGN64 __declspec(align(64))\n  #define CELLSNAIL_MEMBER_ALIGN64\n#elif defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L)\n  #define CELLSNAIL_ALIGN64 _Alignas(64)\n  #if defined(__GNUC__) || defined(__clang__)\n    #define CELLSNAIL_STRUCT_ALIGN64 __attribute__((aligned(64)))\n    #define CELLSNAIL_MEMBER_ALIGN64\n  #else\n    #define CELLSNAIL_STRUCT_ALIGN64\n    #define CELLSNAIL_MEMBER_ALIGN64 _Alignas(64)\n  #endif\n#elif defined(__GNUC__) || defined(__clang__)\n  #define CELLSNAIL_ALIGN64 __attribute__((aligned(64)))\n  #define CELLSNAIL_STRUCT_ALIGN64 __attribute__((aligned(64)))\n  #define CELLSNAIL_MEMBER_ALIGN64\n#else\n  #define CELLSNAIL_ALIGN64\n  #define CELLSNAIL_STRUCT_ALIGN64\n  #define CELLSNAIL_MEMBER_ALIGN64\n#endif\n\n/* Compile-time static assertion helper for C11, C++11, and C99 fallback */\n#if defined(__cplusplus) && (__cplusplus >= 201103L)\n  #define CELLSNAIL_STATIC_ASSERT(cond, msg) static_assert(cond, msg)\n#elif defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L)\n  #define CELLSNAIL_STATIC_ASSERT(cond, msg) _Static_assert(cond, msg)\n#else\n  #define CELLSNAIL_STATIC_ASSERT_JOIN2(a, b) a##b\n  #define CELLSNAIL_STATIC_ASSERT_JOIN(a, b) CELLSNAIL_STATIC_ASSERT_JOIN2(a, b)\n  #define CELLSNAIL_STATIC_ASSERT(cond, msg) \\\n      typedef char CELLSNAIL_STATIC_ASSERT_JOIN(cellsnail_static_assert_line_, __LINE__)[(cond) ? 1 : -1]\n#endif\n\n#define CELLSNAIL_MAX_PIXELS 16384\n#define CELLSNAIL_RING_BUFFER_SIZE 131072\n#define CELLSNAIL_GENOTYPE_TENSOR_SIZE 160\n#define CELLSNAIL_MULTIOMIC_COV_SIZE 36\n#define CELLSNAIL_CRYOEM_SLAB_SIZE 32768\n#define CELLSNAIL_SE3_TWISTS_SIZE 6144\n#define CELLSNAIL_CONTACT_EDGES_SIZE 8192\n#define CELLSNAIL_ARENA_SIZE_BYTES 1303360\n\n#define CELLSNAIL_GENOMIC_VALID 0\n#define CELLSNAIL_ERR_GENOMIC_NULL_OR_EMPTY -1\n#define CELLSNAIL_ERR_GENOMIC_INVERTED_COORDINATES -2\n#define CELLSNAIL_ERR_GENOMIC_UNSORTED_CHROMOSOMES -3\n#define CELLSNAIL_ERR_GENOMIC_UNSORTED_POSITIONS -4\n\ntypedef struct GenomicInterval {\n    uint32_t chrom_id;\n    uint64_t start;\n    uint64_t end;\n} GenomicInterval;\n\ntypedef struct CELLSNAIL_STRUCT_ALIGN64 CellSnailArena {\n    CELLSNAIL_MEMBER_ALIGN64 float spatial_input[16384];\n    float spatial_output[16384];\n    float salience_map[16384];\n    float curl_buffer[16384];\n    float ring_buffer[131072];\n    float cell_cycle_mask[16384];\n    float genotype_tensor[160];\n    float trajectory_buffer[16384];\n    float sheaf_coboundary[16384];\n    float multiomic_cov[36];\n    uint8_t _pad[48];\n    float cryoem_slab_in[32768];\n    float cryoem_slab_out[32768];\n    float se3_twists[6144];\n    uint32_t contact_edges[8192];\n} CellSnailArena;\n\nCELLSNAIL_STATIC_ASSERT(sizeof(GenomicInterval) == 24, \"GenomicInterval must be 24 bytes\");\nCELLSNAIL_STATIC_ASSERT(sizeof(CellSnailArena) == 1303360, \"CellSnailArena must be 1,303,360 bytes\");\nCELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, spatial_input) == 0, \"offset 0 mismatch\");\nCELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, spatial_output) == 65536, \"offset 65536 mismatch\");\nCELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, salience_map) == 131072, \"offset 131072 mismatch\");\nCELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, curl_buffer) == 196608, \"offset 196608 mismatch\");\nCELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, ring_buffer) == 262144, \"offset 262144 mismatch\");\nCELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, cell_cycle_mask) == 786432, \"offset 786432 mismatch\");\nCELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, genotype_tensor) == 851968, \"offset 851968 mismatch\");\nCELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, trajectory_buffer) == 852608, \"offset 852608 mismatch\");\nCELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, sheaf_coboundary) == 918144, \"offset 918144 mismatch\");\nCELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, multiomic_cov) == 983680, \"offset 983680 mismatch\");\nCELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, _pad) == 983824, \"offset 983824 mismatch\");\nCELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, cryoem_slab_in) == 983872, \"offset 983872 mismatch\");\nCELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, cryoem_slab_out) == 1114944, \"offset 1114944 mismatch\");\nCELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, se3_twists) == 1246016, \"offset 1246016 mismatch\");\nCELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, contact_edges) == 1270592, \"offset 1270592 mismatch\");\n\n/* Arena Lifecycle */\nvoid cellsnail_arena_init(CellSnailArena* arena);\nvoid cellsnail_arena_reset(CellSnailArena* arena);\nsize_t cellsnail_arena_size_bytes(void);\nCellSnailArena* cellsnail_arena_global(void);\n\n/* Genomic Coordinate Validation */\nint32_t validate_genomic_coordinates_c(const uint32_t* chrom_ids, const uint64_t* starts, const uint64_t* ends, size_t n);\nint32_t validate_genomic_intervals_c(const GenomicInterval* intervals, size_t n);\n\n/* 1D Morse Gate & CNV Filtering Kernels */\nvoid morse_gate_1d_f32(const float* in, float* out, float* salience, size_t n, float mad_floor, float tau);\nvoid morse_dropout_filter_f32(const float* in, float* out, float* salience, size_t n, float mad_floor, float tau);\n\nint32_t morse_gate_genomic_f32(const uint32_t* chrom_ids, const uint64_t* starts, const uint64_t* ends, const float* in, float* out, float* salience, size_t n, float mad_floor, float tau);\nint32_t morse_gate_genomic_intervals_f32(const GenomicInterval* intervals, const float* in, float* out, float* salience, size_t n, float mad_floor, float tau);\n\nvoid morse_dropout_filter_adaptive_f32(const float* in, const float* prior, float* out, float* salience, size_t n, float mad_floor, float tau, float lambda_blend);\nvoid morse_plateau_filter_f32(const float* in, float* out, size_t n, size_t window_size);\n\n/* Continuity Clutter Filter / Cell-Cycle Deconfounder */\nvoid continuity_clutter_filter_f32(const float* in, float* out, uint8_t* clock_mask, size_t n, size_t t_steps);\nvoid cell_cycle_deconfounder_f32(const float* in, float* out, uint8_t* clock_mask, size_t n, size_t t_steps);\n\n/* Skew Triad Step / Genotype Tiebreaker SO(10) */\nvoid skew_triad_step_f32(const float* u, const float* v, const float* W, float* out, size_t dim);\nvoid genotype_tiebreaker_so10_f32(const float* u, const float* v, const float* W, float* out, size_t dim);\n\n/* Slow-Fast Cascade K16 / Pseudotime Spherical Cascade */\nvoid slow_fast_cascade_k16_f32(const float* v0, const float* u_seq, float gamma, float* out, size_t dim);\nvoid pseudotime_spherical_cascade_f32(const float* v0, const float* u_seq, float gamma, float* out, size_t dim);\n\n/* Contact Sheaf SE(2) Step / Spatial Tissue Sheaf Solver */\nvoid contact_sheaf_se2_step_f32(float dx, float dy, float nx, float ny, float* out_dx, float* out_dy, uint8_t* hit_wall);\nvoid spatial_tissue_sheaf_solver_f32(float dx, float dy, float nx, float ny, float* out_dx, float* out_dy, uint8_t* hit_wall);\nvoid contact_sheaf_se2_step_adaptive_f32(float dx, float dy, float nx, float ny, float delta_jitter, float huber_delta, float* out_dx, float* out_dy, uint8_t* hit_wall);\nvoid spatial_tissue_sheaf_solver_huber_f32(float dx, float dy, float nx, float ny, float delta_jitter, float huber_delta, float* out_dx, float* out_dy, uint8_t* hit_wall);\n\n/* Kelvin-Mandel SO(6) Rotor / Multi-Omic Covariance Rotor */\nvoid kelvin_mandel_so6_rotor_f32(const float* rot3, const float* cov6, float* rotor6, float* cov6_out);\nvoid multiomic_covariance_rotor_f32(const float* rot3, const float* cov6, float* rotor6, float* cov6_out);\nvoid multiomic_covariance_rotor_shrinkage_f32(const float* rot3, const float* cov6, float alpha_shrink, float* rotor6, float* cov6_out);\n\n/* Cryo-EM 3D Morse Gate / Side-Chain Morse Filter */\nvoid cellsnail_cryoem_morse_3d_f32(const float* in, float* out, float* salience, size_t nx, size_t ny, size_t nz, float mad_floor, float tau);\nvoid cryoem_sidechain_morse_filter(const float* in, float* out, float* salience, size_t nx, size_t ny, size_t nz, float mad_floor, float tau);\nvoid cryoem_sidechain_morse_filter_f32(const float* in, float* out, float* salience, size_t nx, size_t ny, size_t nz, float mad_floor, float tau);\n\n/* Contact Sheaf SE(3) Step / Allosteric Pocket Sheaf Solver */\nvoid cellsnail_contact_sheaf_se3_f32(const float* coords, const uint32_t* edges, size_t num_residues, size_t num_edges, size_t mut_residue, const float* mut_twist, size_t num_iters, float* twists_out, float* eta_out, float* penetration_res);\nvoid allosteric_pocket_sheaf_solver(const float* coords, const uint32_t* edges, size_t num_residues, size_t num_edges, size_t mut_residue, const float* mut_twist, size_t num_iters, float* twists_out, float* eta_out, float* penetration_res);\nvoid allosteric_pocket_sheaf_solver_f32(const float* coords, const uint32_t* edges, size_t num_residues, size_t num_edges, size_t mut_residue, const float* mut_twist, size_t num_iters, float* twists_out, float* eta_out, float* penetration_res);\n\n/* Cayley Ramachandran Integrator / SO(3) Dihedral Cascade */\nvoid cellsnail_cayley_ramachandran_f32(const float* coords_in, const float* u_seq, const float* v_seq, const float* alpha_seq, float* coords_out, size_t num_coords, size_t k_steps, float* rot_out);\nvoid ramachandran_cayley_integrator(const float* coords_in, const float* u_seq, const float* v_seq, const float* alpha_seq, float* coords_out, size_t num_coords, size_t k_steps, float* rot_out);\nvoid ramachandran_cayley_integrator_f32(const float* coords_in, const float* u_seq, const float* v_seq, const float* alpha_seq, float* coords_out, size_t num_coords, size_t k_steps, float* rot_out);\n\n#ifdef __cplusplus\n}\n#endif\n\n#endif /* CELLSNAIL_RS_H */\n";
+const btnExportHeader = document.getElementById("btn-export-header");
+if (btnExportHeader) {
+  btnExportHeader.onclick = () => {
+    const blob = new Blob([CELLSNAIL_HEADER_SRC], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "cellsnail_rs.h";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+}
+
 /* =========================================================================
    CANVAS RESIZING & SYNCHRONOUS RENDER LOOP
    ========================================================================= */
 function resizeCanvases() {
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = Math.min(2.0, window.devicePixelRatio || 1);
 
   [canvas3D_gl, canvas3D_2d, canvasTree, canvasCNV].forEach(canv => {
     const parent = canv.parentElement;

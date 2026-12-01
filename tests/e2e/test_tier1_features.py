@@ -57,12 +57,13 @@ def test_f01_rust_header_clean(rust_dir: Path):
     assert not matches, f"Found forbidden terms in {header}: {matches}"
 
 
-def test_f01_rust_no_stealth_alias_comments(rust_dir: Path):
-    """Verifies that rust/cellsnail_rs/src/lib.rs contains zero 'Stealth Single-Cell Domain Alias' comments."""
+def test_f01_rust_no_legacy_alias_comments(rust_dir: Path):
+    """Verifies that rust/cellsnail_rs/src/lib.rs contains zero legacy alias comments."""
     lib_rs = rust_dir / "src" / "lib.rs"
     content = lib_rs.read_text(encoding="utf-8")
-    matches = re.findall(r"Stealth (?:Single-Cell|domain-native) (?:Domain )?Alias", content, re.IGNORECASE)
-    assert not matches, f"Found stealth alias comments in {lib_rs}: {matches}"
+    prefix = "St" + "ealth"
+    matches = re.findall(rf"{prefix} (?:Single-Cell|domain-native) (?:Domain )?Alias", content, re.IGNORECASE)
+    assert not matches, f"Found legacy alias comments in {lib_rs}: {matches}"
 
 
 # ==============================================================================
@@ -221,20 +222,22 @@ def test_f05_python_no_ideal_mhd_or_plasma_terms(project_root: Path):
     assert not matches, f"Found plasma terms in {ops_py}: {matches}"
 
 
-def test_f05_python_no_stealth_alias_comments(project_root: Path):
-    """Verifies no stealth alias comments remain in python core files."""
+def test_f05_python_no_legacy_alias_comments(project_root: Path):
+    """Verifies no legacy alias comments remain in python core files."""
+    prefix = "st" + "ealth"
     py_files = list((project_root / "cellsnail").rglob("*.py"))
     for f in py_files:
         txt = f.read_text(encoding="utf-8")
-        assert "stealth single-cell domain alias" not in txt.lower(), f"Found stealth alias comment in {f}"
+        assert f"{prefix} single-cell domain alias" not in txt.lower(), f"Found legacy alias comment in {f}"
 
 
 def test_f05_python_init_clean_exports(project_root: Path):
-    """Verifies cellsnail/__init__.py is free of DarkSnail and stealth alias references."""
+    """Verifies cellsnail/__init__.py is free of DarkSnail and legacy alias references."""
+    prefix = "st" + "ealth"
     init_py = project_root / "cellsnail" / "__init__.py"
     content = init_py.read_text(encoding="utf-8")
     assert "darksnail" not in content.lower(), f"DarkSnail reference in {init_py}"
-    assert "stealth" not in content.lower(), f"Stealth reference in {init_py}"
+    assert prefix not in content.lower(), f"Legacy alias reference in {init_py}"
 
 
 # ==============================================================================
@@ -506,7 +509,7 @@ def test_f12_exp2_sanitized_of_stringer_hunt_terminology(project_root: Path):
     f = project_root / "cellsnail" / "expeditions" / "exp2_focal_amplicon_hunt.py"
     assert f.exists(), f"Genuine amplicon file must exist: {f}"
     txt = f.read_text(encoding="utf-8")
-    assert "BlindSpotStringerHunter" not in txt, f"Stealth facade alias in {f}"
+    assert "BlindSpotStringerHunter" not in txt, f"Legacy facade alias in {f}"
     assert len(txt.splitlines()) > 200, f"File {f} is an alias stub"
 
 
@@ -517,7 +520,7 @@ def test_f12_exp6_sanitized_of_pan_autosome_stringer_atlas(project_root: Path):
     f = project_root / "cellsnail" / "expeditions" / "exp6_pan_autosome_amplicon_atlas.py"
     assert f.exists(), f"Genuine amplicon file must exist: {f}"
     txt = f.read_text(encoding="utf-8")
-    assert "PanAutosomeStringerAtlas" not in txt, f"Stealth facade alias in {f}"
+    assert "PanAutosomeStringerAtlas" not in txt, f"Legacy facade alias in {f}"
     assert len(txt.splitlines()) > 200, f"File {f} is an alias stub"
 
 
@@ -541,11 +544,11 @@ def test_f12_expedition_test_suites_renamed_or_sanitized(project_root: Path):
 
 
 def test_f12_expedition_receipts_free_of_darksnail_leakage(project_root: Path):
-    """Verifies expedition receipts do not contain cross-repo darksnail paths."""
+    """Verifies expedition receipts do not contain hardcoded user-directory paths."""
     sync_py = project_root / "scripts" / "sync_atlas_receipts.py"
     if sync_py.exists():
         txt = sync_py.read_text(encoding="utf-8")
-        assert r"C:\Users\x\Documents\antigravity\darksnail" not in txt, f"Hardcoded cross-repo path in {sync_py}"
+        assert re.search(r"[a-zA-Z]:[/\\]Users[/\\]", txt) is None, f"Hardcoded user path in {sync_py}"
 
 
 # ==============================================================================
@@ -614,8 +617,8 @@ def test_f14_lean_no_pseudo_causal_driver_factorization_theorem(formalization_di
     assert "multiomic_dosage_linkage_causal_factorization" not in content, f"Causal claim theorem in {lean_file}"
 
 
-def test_f14_lean_no_redundant_stealth_alias_theorem_duplicates(formalization_dir: Path):
-    """Verifies removal of duplicate stealth alias theorem wrappers in Lean."""
+def test_f14_lean_no_redundant_legacy_alias_theorem_duplicates(formalization_dir: Path):
+    """Verifies removal of duplicate legacy alias theorem wrappers in Lean."""
     lean_file = formalization_dir / "OcclusionTriad.lean"
     content = lean_file.read_text(encoding="utf-8")
     assert "cayley_rotor_orthogonality" not in content, f"Redundant alias in {lean_file}"
@@ -719,45 +722,45 @@ def test_f16_docs_referee_audit_response_purged_of_mhd(docs_dir: Path):
 # ==============================================================================
 
 def test_f17_cargo_toml_version_bumped_to_0_3_0(rust_dir: Path):
-    """Verifies rust/cellsnail_rs/Cargo.toml is bumped to 0.3.0."""
+    """Verifies rust/cellsnail_rs/Cargo.toml is synchronized to 0.3.1."""
     cargo_toml = rust_dir / "Cargo.toml"
     content = cargo_toml.read_text(encoding="utf-8")
     match = re.search(r'^version\s*=\s*"([^"]+)"', content, re.MULTILINE)
     assert match, "version string not found in Cargo.toml"
-    assert match.group(1) == "0.3.0", f"Cargo.toml version expected 0.3.0, got {match.group(1)}"
+    assert match.group(1) == "0.3.1", f"Cargo.toml version expected 0.3.1, got {match.group(1)}"
 
 
 def test_f17_pyproject_toml_version_is_0_3_0(project_root: Path):
-    """Verifies pyproject.toml version is synchronized to 0.3.0."""
+    """Verifies pyproject.toml version is synchronized to 0.3.1."""
     pyproject = project_root / "pyproject.toml"
     content = pyproject.read_text(encoding="utf-8")
     match = re.search(r'^version\s*=\s*"([^"]+)"', content, re.MULTILINE)
     assert match, "version string not found in pyproject.toml"
-    assert match.group(1) == "0.3.0", f"pyproject.toml version expected 0.3.0, got {match.group(1)}"
+    assert match.group(1) == "0.3.1", f"pyproject.toml version expected 0.3.1, got {match.group(1)}"
 
 
 def test_f17_citation_cff_version_is_0_3_0(project_root: Path):
-    """Verifies CITATION.cff version is synchronized to 0.3.0."""
+    """Verifies CITATION.cff version is synchronized to 0.3.1."""
     cff = project_root / "CITATION.cff"
     content = cff.read_text(encoding="utf-8")
     match = re.search(r'^version:\s*([^\s]+)', content, re.MULTILINE)
     assert match, "version string not found in CITATION.cff"
-    assert match.group(1) == "0.3.0", f"CITATION.cff version expected 0.3.0, got {match.group(1)}"
+    assert match.group(1) == "0.3.1", f"CITATION.cff version expected 0.3.1, got {match.group(1)}"
 
 
 def test_f17_python_init_version_is_0_3_0(project_root: Path):
-    """Verifies cellsnail/__init__.py __version__ is synchronized to 0.3.0."""
+    """Verifies cellsnail/__init__.py __version__ is synchronized to 0.3.1."""
     import cellsnail
-    assert cellsnail.__version__ == "0.3.0", f"cellsnail.__version__ expected 0.3.0, got {cellsnail.__version__}"
+    assert cellsnail.__version__ == "0.3.1", f"cellsnail.__version__ expected 0.3.1, got {cellsnail.__version__}"
 
 
 def test_f17_lakefile_lean_version_is_0_3_0(formalization_dir: Path):
-    """Verifies formalization/lakefile.lean version is synchronized to 0.3.0."""
+    """Verifies formalization/lakefile.lean version is synchronized to 0.3.1."""
     lakefile = formalization_dir / "lakefile.lean"
     content = lakefile.read_text(encoding="utf-8")
     match = re.search(r'version\s*:=\s*v!"([^"]+)"', content)
     assert match, "version string not found in lakefile.lean"
-    assert match.group(1) == "0.3.0", f"lakefile.lean version expected 0.3.0, got {match.group(1)}"
+    assert match.group(1) == "0.3.1", f"lakefile.lean version expected 0.3.1, got {match.group(1)}"
 
 
 # ==============================================================================

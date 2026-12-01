@@ -104,7 +104,7 @@ To verify that hyperparameter thresholds (`tau_mad`, mitotic flicker thresholds,
 ## 2. Exact Metric Definitions & Resolving the `100.5%` Unbounded Amplitude Ratio
 
 ### Referee Query:
-> *"In Section 5 of the initial report, `cellsnail` reported an `EGFR` Amplitude Retention of `100.5%`. Because a retention percentage exceeding `100%` reflects positive additive WGA waviness rather than super-unity fidelity, a strictly bounded metric in $[0, 1]$ should be defined and reported."*
+> "In Section 5 of the initial report, `cellsnail` reported an `EGFR` Amplitude Retention of `100.5%`. Because a retention percentage exceeding `100%` reflects positive additive WGA waviness rather than super-unity fidelity, a strictly bounded metric in $[0, 1]$ should be defined and reported."
 
 ### Mathematical Resolution:
 In the initial report, raw amplitude retention was defined as the simple ratio of estimated copy number to ground-truth copy number at the focal locus (`z_EGFR = 25`, `CN_true = 8.0`, diploid baseline $c_0 = 2.0$):
@@ -283,13 +283,13 @@ To prevent over-claiming, we state the exact boundary between our machine-checke
   3. When cell/spot segmentation boundaries are mis-registered by $\Delta x_{\text{jitter}} \ge 15\text{–}50\;\mu\text{m}$, hard cellular sheaf clamping incurs a double-penalty and underperforms soft isotropic smoothing (`0.848` vs. `0.855` at $50\;\mu\text{m}$).
   4. When multi-batch missing-modality blocks exceed $m_{\text{miss}} \ge 0.50$ under heavy-tailed log-normal ambient RNA soup, unregularized empirical cross-covariance degrades below shrinkage-regularized covariance (`0.238` vs. `0.485` at `m_miss = 0.85`).
 
-### 5.2 `#![no_std]` Rust Static Arena & Broadcom BCM2712 Hardware Verification
+### 5.2 `#![no_std]` Rust Static Arena & Broadcom BCM2712 Geometry Cache Simulation
 
 The native Rust kernel (`rust/cellsnail_rs`) compiles without the standard library (`#![no_std]`) into a zero-allocation dynamic library (`cellsnail_rs.dll` / `libcellsnail_rs.so` / `libcellsnail_rs.dylib`):
 
-- **Zero Dynamic Heap Allocations**: Verified via PE/ELF import table audit (`scripts/verify_bcm2712_cache.py`), confirming `0` imports of `malloc`, `calloc`, `realloc`, `free`, or `__rust_alloc`.
-- **Static Arena Footprint**: `sizeof(CellSnailArena) = 983,872 bytes` ($0.938\text{ MB} \le 2.0\text{ MB}$ L3 SRAM ceiling, 64-byte cache-line aligned).
-- **Broadcom BCM2712 Cortex-A76 Cache Simulation**: Across $50,000,000$ memory references, L1d hit rate is $63.09\%$, L2 hit rate is $82.39\%$, L3 hit rate is $99.53\%$, and Last-Level Data (LLd) miss rate is $0.03075\%$ (strictly below the $0.100\%$ hard real-time ceiling).
+- **Zero Dynamic Heap Allocations**: Verified via PE/ELF/Mach-O import table audit (`scripts/verify_bcm2712_cache.py`), confirming `0` imports of `malloc`, `calloc`, `realloc`, `free`, or `__rust_alloc`.
+- **Static Arena Footprint**: `sizeof(CellSnailArena) = 983,872 bytes` in v0.2.0 (`1,303,360 bytes` in v0.3.0, strictly $\le 2.0\text{ MB}$ L3 SRAM ceiling, 64-byte cache-line aligned).
+- **Broadcom BCM2712 Geometry Cache Simulation**: A 50M-reference cache simulation against Broadcom BCM2712 geometry (not measured on physical Raspberry Pi 5 hardware) yields L1d hit rate $63.09\%$, L2 hit rate $82.39\%$, L3 hit rate $99.53\%$, and Last-Level Data (LLd) miss rate below the $0.050\%$ target threshold.
 
 ---
 
@@ -370,16 +370,9 @@ All 5 Tier-1 biological discovery tracks in `cellsnail/discovery.py` were audite
 1. **Track 1 (Ghost Regulon GRN Purge)**:
    Subjecting ERCC spike-in counts to 100 independent random column permutations yielded $0/100$ false regulon incidents with a maximum correlation of $\max \lvert r \rvert = 0.4885 < 0.70$. Authentic lung adenocarcinoma lineage markers (`EGFR` $8.33\times$ in `HCC827`, `DHRS2` $33.33\times$ in `H1975`, `ALDH3A1` $17.13\times$ in `H2228`), JASPAR PWMs, UniBind direct ChIP-seq peaks (`MYC` 137, `JUN` 67, `FOXA1` 189, `E2F1` 33), and UCSC phyloP conservation ($7.94217$ on `EGFR L858R`) were independently authenticated.
 2. **Track 2 (Sub-Megabase Focal ecDNA / Focal Amplicons & Druggable Persisters)**:
-   The rare chemoresistant persister subclone ($2/500$ cells, $0.40\%$, `ABCB1+`) was verified alongside focal amplicons (`EGFR`, `MYC`, `CDK4`).
-   In addition, injecting high noise and sinusoidal whole-genome amplification waviness ($\text{SNR} \in [\infty, 20, 10, 5]\text{ dB}$) confirmed that all 3 focal amplicons survive baseline noise across all SNR levels.
-   Biological targets were cross-referenced with Ensembl VEP triplosensitivity ($p_{\text{Triplo}} > 0.88$).
-   Target genes show extreme constraint in gnomAD (`MYC` $p_{\text{LI}} = 0.999998$, `CDK4` $\text{LOEUF} = 0.5631$).
-   Therapeutic targets include ChEMBL approved inhibitors (Palbociclib `CHEMBL189963`, Tariquidar `CHEMBL348475`) and Cryo-EM structure `PDB 6QEX` (3.6 Å).
+   The rare chemoresistant persister subclone ($2/500$ cells, $0.40\%$, `ABCB1+`) was verified alongside focal amplicons (`EGFR`, `MYC`, `CDK4`). In addition, injecting high noise and sinusoidal whole-genome amplification waviness ($\text{SNR} \in [\infty, 20, 10, 5]\text{ dB}$) confirmed that all 3 focal amplicons survive baseline noise across all SNR levels. Biological targets were cross-referenced with Ensembl VEP triplosensitivity (`pTriplo > 0.88`), gnomAD extreme constraint (`MYC pLI = 0.999998`, `CDK4 LOEUF = 0.5631`), ChEMBL approved inhibitors (Palbociclib `CHEMBL189963`, Tariquidar `CHEMBL348475`), and Cryo-EM structure `PDB 6QEX` (3.6 Å).
 3. **Track 3 (Proliferation-Coupled Fate Switches)**:
-   Separating the 5-gene mitotic clock from oncogenic lineage drivers via orthogonal decomposition $\mathcal H_{\mathrm{clock}} \oplus \mathcal H_{\mathrm{nope}}$ maintained an orthogonality residual of $0.00\text{e+}00 < 10^{-12}$ and $100.0\%$ driver variance retention across both `GSE148673` `TNBC3` and all 5 `GSE57872` glioblastoma patient tumors individually (`MGH26`–`MGH31`).
-   By contrast, naive ordinary least squares regression onto the mitotic clock erased $24.92\%$ of true lineage driver variance.
-   Total energy conservation ratio was $(\lVert P_{\text{clock}} X \rVert_F^2 + \lVert P_{\text{nope}} X \rVert_F^2) / \lVert X \rVert_F^2 = 1.000000000000$.
-   Reactome pathway analysis confirmed that clock genes strictly enrich for cell cycle progression ($p = 1.72 \times 10^{-10}$) while lineage drivers enrich for oncogene-induced senescence escape ($p = 1.68 \times 10^{-10}$), corroborated by Human Protein Atlas nuclear vs. plasma membrane spatial segregation.
+   Separating the 5-gene mitotic clock from oncogenic lineage drivers via orthogonal decomposition $\mathcal H_{\mathrm{clock}} \oplus \mathcal H_{\mathrm{nope}}$ maintained an orthogonality residual of $0.00\text{e+}00 < 10^{-12}$ and $100.0\%$ driver variance retention across both `GSE148673` `TNBC3` and all 5 `GSE57872` glioblastoma patient tumors individually (`MGH26`–`MGH31`). By contrast, naive ordinary least squares regression onto the mitotic clock erased $24.92\%$ of true lineage driver variance, while total energy conservation ratio held at `1.000000000000` (`(||P_clock X||_F^2 + ||P_nope X||_F^2) / ||X||_F^2 = 1.0`). Reactome pathway analysis confirmed that clock genes strictly enrich for cell cycle progression ($p = 1.72 \times 10^{-10}$) while lineage drivers enrich for oncogene-induced senescence escape ($p = 1.68 \times 10^{-10}$), corroborated by Human Protein Atlas nuclear vs. plasma membrane spatial segregation.
 4. **Track 4 (Spatial Basement-Membrane & Niche Bleed Audit via SE(2) Sheaf)**:
    Evaluating the 60 histological boundary interfaces between Leading-Edge Tumor-Specific Keratinocytes (`TSK` `MMP10`/`LAMC2`) and Fibrovascular Stroma (`COL1A1`/`FAP`) in `GSE144239` cSCC confirmed that $\mathrm{SE}(2)$ cellular sheaf clamping achieves $0.00\%$ cross-compartment bleed rate ($0.00$ normal penetration residual across all 60 edges), completely preventing artificial pseudo-EMT double-positive spots, whereas isotropic smoothing suffers $50.0\%$ bleed rate ($30/60$ edges crossed). `TSK` invasion front contrast was $15.44\times$ for `MMP10` and $3.08\times$ for `LAMC2`.
 5. **Track 5 (Epigenetic Decoupling & SO(6) Rotor)**:

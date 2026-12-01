@@ -277,7 +277,7 @@ Cross-referencing our whole-genome and Layer-3 Tumor-Specific Keratinocyte (`TSK
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **`SLC7A5 -> SLC3A2`** | CD98 neutral amino acid / mTORC1 & ferroptosis shield | **`SLC7A5`** | `310` | **`#2,493`** | **`0.6894`** | **`0.5960`** | **`6.06x`** | `4 / 6` slides |
 | **`SLC7A5 -> SLC3A2`** | CD98 heavy chain transmembrane chaperone | **`SLC3A2`** | `383` | `977` | **`0.5865`** | **`0.4910`** | **`6.06x`** | `4 / 6` slides |
-| **`LAMC2 -> ITGB4`** | Laminin-332 / Integrin $\alpha_6\beta_4$ leading-edge anchor | **`ITGB4`** | `289` | **`#2,616`** | **`0.6303`** | **`0.4910`** | **`30.58x`** | `6 / 6` slides |
+| `LAMC2 -> ITGB4` | Laminin-332 / Integrin $\alpha_6\beta_4$ leading-edge anchor | `ITGB4` | `289` | `#2,616` | `0.6303` | `0.4910` | `30.58x` | `6 / 6` slides |
 | **`COL1A1 -> DDR1`** | Collagen discoidin receptor tyrosine kinase wall sensor | **`DDR1`** | `714` | `1,301` | `0.3648` | **`0.4140`** | **`14.20x`** | `6 / 6` slides |
 | **`ECM -> LOXL2`** | Secreted lysyl oxidase-like 2 collagen crosslinker | **`LOXL2`** | `1,832` | **`#4,242`** | `0.2543` | **`0.2982`** | **`8.45x`** | `5 / 6` slides |
 | **`TNF/EGF -> ADAM17`** | Sheddase cleaving TNF-alpha, AREG, EREG, and TGF-alpha | **`ADAM17`** | `#3,112` | **`#4,058`** | `0.3512` | **`0.3698`** | **`7.80x`** | `5 / 6` slides |

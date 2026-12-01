@@ -40,7 +40,18 @@ class GenomicInterval(ctypes.Structure):
 _LIB: Optional[ctypes.CDLL] = None
 
 
+def _require_native_enabled() -> bool:
+    return (
+        os.environ.get("TRIAD_REQUIRE_NATIVE", "").strip().lower() in ("1", "true", "yes")
+        or os.environ.get("CELLSNAIL_REQUIRE_NATIVE", "").strip().lower() in ("1", "true", "yes")
+    )
+
+
 def _find_shared_library() -> str:
+    env_lib = os.environ.get("CELLSNAIL_LIB")
+    if env_lib and os.path.exists(env_lib):
+        return os.path.abspath(env_lib)
+
     pkg_dir = os.path.dirname(os.path.abspath(__file__))
     project_root = os.path.abspath(os.path.join(pkg_dir, ".."))
 
@@ -377,6 +388,8 @@ def validate_genomic_coordinates(
         e_ptr = e_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_uint64))
         return int(lib.validate_genomic_coordinates_c(c_ptr, s_ptr, e_ptr, n))
     except Exception:
+        if _require_native_enabled():
+            raise
         for i in range(n):
             if s_arr[i] > e_arr[i]:
                 return CELLSNAIL_ERR_GENOMIC_INVERTED_COORDINATES
@@ -400,6 +413,8 @@ def validate_genomic_intervals(
         c_intervals = (GenomicInterval * n)(*intervals)
         return int(lib.validate_genomic_intervals_c(c_intervals, n))
     except Exception:
+        if _require_native_enabled():
+            raise
         for i in range(n):
             if intervals[i].start > intervals[i].end:
                 return CELLSNAIL_ERR_GENOMIC_INVERTED_COORDINATES
@@ -476,6 +491,8 @@ def morse_gate_genomic(
         ))
         return out.reshape(orig_shape), sal.reshape(orig_shape), code
     except Exception:
+        if _require_native_enabled():
+            raise
         code = validate_genomic_coordinates(c_arr, s_arr, e_arr)
         if code != 0:
             return out.reshape(orig_shape), sal.reshape(orig_shape), code
@@ -766,6 +783,8 @@ def native_cryoem_sidechain_morse_filter(
             func(in_ptr, out_ptr, sal_ptr, nx, ny, nz, float(mad_floor), float(tau))
             return out.reshape(orig_shape), sal.reshape(orig_shape)
     except Exception:
+        if _require_native_enabled():
+            raise
         pass
 
     flat = arr.ravel()
@@ -821,6 +840,8 @@ def native_allosteric_pocket_sheaf_solver(
             )
             return twists_out, eta_out, float(pen_res.value)
     except Exception:
+        if _require_native_enabled():
+            raise
         pass
 
     eta_out[:] = 0.0
@@ -855,8 +876,10 @@ def native_ramachandran_cayley_integrator(
     try:
         lib = load_native_library()
         u_ptr = u_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
-        v_ptr = np.ascontiguousarray(v_seq, dtype=np.float32).ctypes.data_as(ctypes.POINTER(ctypes.c_float)) if v_seq is not None else None
-        a_ptr = np.ascontiguousarray(alpha_seq, dtype=np.float32).ctypes.data_as(ctypes.POINTER(ctypes.c_float)) if alpha_seq is not None else None
+        v_arr = np.ascontiguousarray(v_seq, dtype=np.float32) if v_seq is not None else None
+        a_arr = np.ascontiguousarray(alpha_seq, dtype=np.float32) if alpha_seq is not None else None
+        v_ptr = v_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_float)) if v_arr is not None else None
+        a_ptr = a_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_float)) if a_arr is not None else None
         rot_ptr = rot_out.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
 
         c_in_ptr = c_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_float)) if c_arr is not None else None
@@ -876,7 +899,8 @@ def native_ramachandran_cayley_integrator(
             )
             return coords_out, rot_out
     except Exception:
-        pass
+        if _require_native_enabled():
+            raise
 
     if coords_out is not None and c_arr is not None:
         coords_out[:] = c_arr[:]

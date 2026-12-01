@@ -1,7 +1,8 @@
 {
-  "schema_version": "1.0.0",
-  "verifier": "Broadcom BCM2712 Cortex-A76 Hardware Cache Verifier (scripts/verify_bcm2712_cache.py)",
-  "timestamp_utc": "2026-10-28T12:58:09Z",
+  "schema_version": "1.1.0",
+  "verifier": "Broadcom BCM2712 Cortex-A76 Geometry Cache Simulator (scripts/verify_bcm2712_cache.py)",
+  "methodology": "50M-reference software cache simulation against Broadcom BCM2712 geometry (not measured on physical Raspberry Pi 5 hardware)",
+  "timestamp_utc": "2026-12-01T05:58:50Z",
   "hardware_target": "Broadcom BCM2712 (Raspberry Pi 5)",
   "cpu_core": "ARM Cortex-A76 (ARMv8.2-A)",
   "bcm2712_cache_geometry": {
@@ -44,8 +45,8 @@
       "arena_max_ceiling_bytes": 2097152,
       "arena_alignment_bytes": 64,
       "total_references": 50000000,
-      "simulation_wall_time_sec": 1.784,
-      "throughput_refs_per_sec": 28026830.4,
+      "simulation_wall_time_sec": 2.2336,
+      "throughput_refs_per_sec": 22384897.8,
       "l1d": {
         "hits": 22719183,
         "misses": 27280817,
@@ -66,7 +67,7 @@
       "target_achieved": true,
       "allocator_static_audit": {
         "audited": true,
-        "target_binary": "C:/Users/x/Documents/antigravity/cellsnail/rust/cellsnail_rs/target/release/cellsnail_rs.dll",
+        "target_binary": "rust/cellsnail_rs/target/release/cellsnail_rs.dll",
         "heap_allocators_imported": [],
         "stepping_symbols_verified": [
           "morse_gate_1d_f32",
@@ -79,7 +80,7 @@
           "cellsnail_contact_sheaf_se3_f32",
           "cellsnail_cayley_ramachandran_f32"
         ],
-        "stealth_symbols_verified": [
+        "domain_alias_symbols_verified": [
           "morse_dropout_filter_f32",
           "cell_cycle_deconfounder_f32",
           "genotype_tiebreaker_so10_f32",
@@ -90,6 +91,7 @@
           "allosteric_pocket_sheaf_solver",
           "ramachandran_cayley_integrator"
         ],
+        "missing_c_abi_symbols": [],
         "dynamic_allocations_detected": 0,
         "status": "ZERO_DYNAMIC_ALLOCATIONS_VERIFIED"
       }
@@ -102,6 +104,7 @@
     "max_lld_miss_rate_pct": 0.04073,
     "target_threshold_pct": 0.05,
     "all_cache_targets_passed": true,
+    "all_c_abi_symbols_exported": true,
     "all_allocator_audits_passed": true,
     "overall_verification_status": "PASS"
   }

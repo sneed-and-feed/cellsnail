@@ -9,7 +9,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   PYTHONUTF8: '1'
@@ -17,9 +21,75 @@ env:
   PYTHONPATH: '.'
 
 jobs:
+  gfm-math-audit:
+    name: GFM KaTeX Math Compliance (22 Invariant Rules)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Audit 22-Rule GFM / KaTeX Math Compliance
+        run: |
+          python scripts/audit_gfm_math.py README.md docs/ARXIV_LITERATURE_SYNTHESIS.md docs/REFEREE_AUDIT_RESPONSE.md docs/CELLSNAIL_PREPRINT.md docs/WHOLE_GENOME_DISCOVERY_ATLAS.md docs/EXPEDITION_1_DELTA_HUNT.md docs/EXPEDITION_2_FOCAL_AMPLICON_HUNT.md docs/EXPEDITION_3_SPATIAL_BORDER_AUDIT.md docs/EXPEDITION_4_STREAMING_THROUGHPUT.md docs/EXPEDITION_5_WHOLE_GENOME_DELTA_CENSUS.md docs/EXPEDITION_6_PAN_AUTOSOME_AMPLICON_ATLAS.md docs/EXPEDITION_7_WHOLE_SLIDE_SPATIAL_SECRETOME.md docs/EXPEDITION_8_CLINVAR_ALLOSTERIC_ATLAS.md docs/EXPEDITION_9_CRYOEM_SIDECHAIN_SHARPENER.md docs/EXPEDITION_10_SC_TO_STRUCTURE_BRIDGE.md
+
+  lean-formal-verification:
+    name: Lean 4 Formal Verification (0 sorry, 0 warnings)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+      - name: Verify OcclusionTriad.lean with lean-action
+        uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formalization
+
+  rust-simd-and-c-abi:
+    name: Rust #![no_std] Multi-Target Clippy & C99/C11/C++17 Header
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+      - name: Set up Rust Stable Toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu,aarch64-unknown-linux-gnu,aarch64-apple-darwin,wasm32-unknown-unknown
+          components: clippy
+
+      - name: Cache Cargo Artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "rust/cellsnail_rs -> target"
+
+      - name: Run Clippy Across Multi-Target & #![no_std] Configurations
+        run: |
+          cargo clippy --manifest-path rust/cellsnail_rs/Cargo.toml --release --all-targets -- -D warnings
+          cargo clippy --manifest-path rust/cellsnail_rs/Cargo.toml --no-default-features --release --lib -- -D warnings
+          cargo clippy --manifest-path rust/cellsnail_rs/Cargo.toml --target aarch64-unknown-linux-gnu --release --lib -- -D warnings
+          cargo clippy --manifest-path rust/cellsnail_rs/Cargo.toml --target aarch64-apple-darwin --release --lib -- -D warnings
+          cargo clippy --manifest-path rust/cellsnail_rs/Cargo.toml --target wasm32-unknown-unknown --release --lib -- -D warnings
+          RUSTFLAGS="-C target-feature=+simd128" cargo clippy --manifest-path rust/cellsnail_rs/Cargo.toml --target wasm32-unknown-unknown --release --lib -- -D warnings
+
+      - name: Run Cargo Tests (Release Mode)
+        run: |
+          cargo test --manifest-path rust/cellsnail_rs/Cargo.toml --release --verbose
+
+      - name: Verify C99, C11, and C++17 Header Compilation
+        run: |
+          gcc -std=c99 -Wall -Wextra -Wpedantic -Werror -fsyntax-only -x c rust/cellsnail_rs/include/cellsnail_rs.h
+          gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -fsyntax-only -x c rust/cellsnail_rs/include/cellsnail_rs.h
+          g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -fsyntax-only -x c++ rust/cellsnail_rs/include/cellsnail_rs.h
+
   matrix-ci:
     name: CI & Native Build (${{ matrix.os }}, Python ${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
+    needs: [rust-simd-and-c-abi]
     strategy:
       fail-fast: false
       matrix:
@@ -28,10 +98,10 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
           cache: 'pip'
@@ -40,15 +110,10 @@ jobs:
       - name: Set up Rust Stable Toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Cache Cargo Registry and Build Artifacts
-        uses: actions/cache@v4
+      - name: Cache Cargo Artifacts
+        uses: Swatinem/rust-cache@v2
         with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            rust/cellsnail_rs/target/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('rust/cellsnail_rs/Cargo.toml', 'rust/cellsnail_rs/src/**') }}
+          workspaces: "rust/cellsnail_rs -> target"
 
       - name: Build & Test `#![no_std]` Rust SIMD C-ABI Kernel
         run: |
@@ -57,32 +122,33 @@ jobs:
 
       - name: Install Python Package & Dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install numpy scipy pytest build
-          pip install -e .
+          python -m pip install --upgrade pip "setuptools>=77.0.3"
+          pip install -e ".[dev]" build
 
       - name: Verify Native Rust C-ABI Bridge & Static Arena Footprint
+        env:
+          TRIAD_REQUIRE_NATIVE: "1"
         run: |
           python -c "from cellsnail._native import is_native_available, load_native_library; assert is_native_available(), 'Native Rust C-ABI bridge failed to load!'; sz = int(load_native_library().cellsnail_arena_size_bytes()); print('Loaded native C-ABI, Arena bytes:', sz); assert sz == 1303360"
 
-      - name: Audit 21-Rule GFM / KaTeX Math Compliance
-        run: |
-          python scripts/audit_gfm_math.py README.md docs/ARXIV_LITERATURE_SYNTHESIS.md docs/REFEREE_AUDIT_RESPONSE.md docs/CELLSNAIL_PREPRINT.md docs/WHOLE_GENOME_DISCOVERY_ATLAS.md docs/EXPEDITION_1_DELTA_HUNT.md docs/EXPEDITION_2_FOCAL_AMPLICON_HUNT.md docs/EXPEDITION_3_SPATIAL_BORDER_AUDIT.md docs/EXPEDITION_4_STREAMING_THROUGHPUT.md docs/EXPEDITION_5_WHOLE_GENOME_DELTA_CENSUS.md docs/EXPEDITION_6_PAN_AUTOSOME_AMPLICON_ATLAS.md docs/EXPEDITION_7_WHOLE_SLIDE_SPATIAL_SECRETOME.md docs/EXPEDITION_8_CLINVAR_ALLOSTERIC_ATLAS.md docs/EXPEDITION_9_CRYOEM_SIDECHAIN_SHARPENER.md docs/EXPEDITION_10_SC_TO_STRUCTURE_BRIDGE.md
-
-      - name: Run Pytest Verification Suite
+      - name: Run Pytest Verification Suite (Strict Native Required)
+        env:
+          TRIAD_REQUIRE_NATIVE: "1"
         run: |
           python -m pytest tests/ -v
 
-      - name: Verify BCM2712 Hardware Cache & Static Zero-Alloc Audit
+      - name: Verify BCM2712 Geometry Cache Simulation & Static Zero-Alloc Audit
+        env:
+          TRIAD_REQUIRE_NATIVE: "1"
         run: |
-          python scripts/verify_bcm2712_cache.py
+          python scripts/verify_bcm2712_cache.py --no-write
 
       - name: Package Cross-Platform Release Bundle (${{ matrix.os }})
         run: |
           python scripts/package_release.py --version "${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.3.0' }}" --out-dir dist
 
       - name: Upload Cross-Platform Native C-ABI Library, Release Archive & Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: cellsnail-${{ matrix.os }}-artifacts
           path: |
@@ -109,22 +175,24 @@ jobs:
     needs: matrix-ci
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.12'
 
       - name: Build Python Wheel & Source Distribution
         run: |
-          python -m pip install --upgrade pip build
+          python -m pip install --upgrade pip "setuptools>=77.0.3" build
           python -m build
 
       - name: Download Cross-Platform Native Artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v6
         with:
           path: release-assets
           merge-multiple: true

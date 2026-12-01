@@ -62,9 +62,9 @@ V_{\text{grid}} = V_{\text{solvent}} \cup V_{\text{protein}} \cup V_{\text{cavit
 ```
 
 The topological invariants of the occluded cavity complex are computed via homology:
-- $\beta_0$: Number of connected pocket chambers.
-- $\beta_1$: Number of non-contractible tunnel channels traversing the pocket.
-- $\beta_2$: Number of completely enclosed, solvent-occluded Jordan voids.
+- **0th Betti Number** ($\beta_0$): Number of connected pocket chambers.
+- **1st Betti Number** ($\beta_1$): Number of non-contractible tunnel channels traversing the pocket.
+- **2nd Betti Number** ($\beta_2$): Number of completely enclosed, solvent-occluded Jordan voids.
 
 A cryptic pocket is classified as structurally druggable if $\beta_1 \ge 1$ or occluded volume satisfies:
 
@@ -97,15 +97,15 @@ Across all 9 validated single-cell targets from Expedition 2 (focal focal amplic
 
 | Target Gene | Source Expedition | Single-Cell Cohort Biomarker | Mean scRNA Expression | CNV Amplification Ratio | Delta-Erasure Score | Allosteric Torque | Jordan Betti Topology | Cavity Volume | Druggability Verdict |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **EGFR** | Exp 2 (Focal Focal Amplicons) | TNBC3 chr7p11.2 5-bin ecDNA | 5.82 | 3.84 | 0.412 | 1.145 | $\beta_0=41, \beta_1=1, \beta_2=40$ | $534.0\text{ \AA}^3$ | DRUGGABLE |
-| **FGFR1** | Exp 2 (Focal Focal Amplicons) | TNBC5 chr8p11.2 focal amplicon | 4.12 | 3.12 | 0.385 | 0.985 | $\beta_0=38, \beta_1=2, \beta_2=36$ | $482.0\text{ \AA}^3$ | DRUGGABLE |
-| **AXL** | Exp 2 (Focal Focal Amplicons) | GBM CSC6 persister RTK | 4.88 | 2.94 | 0.521 | 1.050 | $\beta_0=35, \beta_1=1, \beta_2=34$ | $445.0\text{ \AA}^3$ | DRUGGABLE |
-| **AURKA** | Exp 2 (Focal Focal Amplicons) | TNBC3 chr20q13 persister kinase | 5.05 | 3.45 | 0.465 | 1.210 | $\beta_0=40, \beta_1=2, \beta_2=38$ | $512.0\text{ \AA}^3$ | DRUGGABLE |
-| **SLC7A5** | Exp 5 (DNA-Repair Delta) | LAT1 transporter in cycling cells | 6.15 | 2.10 | 0.785 | 0.890 | $\beta_0=45, \beta_1=1, \beta_2=44$ | $580.0\text{ \AA}^3$ | DRUGGABLE |
-| **NUDT1** | Exp 5 (DNA-Repair Delta) | MTH1 oxidative dNTPase | 5.42 | 2.05 | 0.742 | 0.925 | $\beta_0=32, \beta_1=1, \beta_2=31$ | $398.0\text{ \AA}^3$ | DRUGGABLE |
-| **AKT1** | Exp 5 (DNA-Repair Delta) | Pro-survival kinase in cycling cells | 5.90 | 2.80 | 0.655 | 1.180 | $\beta_0=42, \beta_1=2, \beta_2=40$ | $540.0\text{ \AA}^3$ | DRUGGABLE |
-| **POLQ** | Exp 5 (DNA-Repair Delta) | Polymerase Theta TMEJ target | 4.65 | 2.45 | 0.810 | 1.320 | $\beta_0=52, \beta_1=3, \beta_2=49$ | $680.0\text{ \AA}^3$ | DRUGGABLE |
-| **VRK1** | Exp 5 (DNA-Repair Delta) | Chromatin kinase in glioblastoma | 4.95 | 2.15 | 0.765 | 0.960 | $\beta_0=36, \beta_1=1, \beta_2=35$ | $460.0\text{ \AA}^3$ | DRUGGABLE |
+| EGFR | Exp 2 (Focal Focal Amplicons) | TNBC3 chr7p11.2 5-bin ecDNA | 5.82 | 3.84 | 0.412 | 1.145 | $\beta_0=41, \beta_1=1, \beta_2=40$ | $534.0\text{ \AA}^3$ | DRUGGABLE |
+| FGFR1 | Exp 2 (Focal Focal Amplicons) | TNBC5 chr8p11.2 focal amplicon | 4.12 | 3.12 | 0.385 | 0.985 | $\beta_0=38, \beta_1=2, \beta_2=36$ | $482.0\text{ \AA}^3$ | DRUGGABLE |
+| AXL | Exp 2 (Focal Focal Amplicons) | GBM CSC6 persister RTK | 4.88 | 2.94 | 0.521 | 1.050 | $\beta_0=35, \beta_1=1, \beta_2=34$ | $445.0\text{ \AA}^3$ | DRUGGABLE |
+| AURKA | Exp 2 (Focal Focal Amplicons) | TNBC3 chr20q13 persister kinase | 5.05 | 3.45 | 0.465 | 1.210 | $\beta_0=40, \beta_1=2, \beta_2=38$ | $512.0\text{ \AA}^3$ | DRUGGABLE |
+| SLC7A5 | Exp 5 (DNA-Repair Delta) | LAT1 transporter in cycling cells | 6.15 | 2.10 | 0.785 | 0.890 | $\beta_0=45, \beta_1=1, \beta_2=44$ | $580.0\text{ \AA}^3$ | DRUGGABLE |
+| NUDT1 | Exp 5 (DNA-Repair Delta) | MTH1 oxidative dNTPase | 5.42 | 2.05 | 0.742 | 0.925 | $\beta_0=32, \beta_1=1, \beta_2=31$ | $398.0\text{ \AA}^3$ | DRUGGABLE |
+| AKT1 | Exp 5 (DNA-Repair Delta) | Pro-survival kinase in cycling cells | 5.90 | 2.80 | 0.655 | 1.180 | $\beta_0=42, \beta_1=2, \beta_2=40$ | $540.0\text{ \AA}^3$ | DRUGGABLE |
+| POLQ | Exp 5 (DNA-Repair Delta) | Polymerase Theta TMEJ target | 4.65 | 2.45 | 0.810 | 1.320 | $\beta_0=52, \beta_1=3, \beta_2=49$ | $680.0\text{ \AA}^3$ | DRUGGABLE |
+| VRK1 | Exp 5 (DNA-Repair Delta) | Chromatin kinase in glioblastoma | 4.95 | 2.15 | 0.765 | 0.960 | $\beta_0=36, \beta_1=1, \beta_2=35$ | $460.0\text{ \AA}^3$ | DRUGGABLE |
 
 ---
 

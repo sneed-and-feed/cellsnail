@@ -302,3 +302,15 @@ def test_v030_3d_structural_native_operators():
     assert np.allclose(r_mat.T @ r_mat, np.eye(3, dtype=np.float32), atol=1e-6)
 
 
+def test_zero_path_leaks_in_results_json():
+    import pathlib
+    import re
+
+    results_dir = pathlib.Path(__file__).resolve().parents[1] / "results"
+    leak_re = re.compile(r"[a-zA-Z]:[/\\]Users[/\\]|/Users/|/home/", re.IGNORECASE)
+    for jf in sorted(results_dir.glob("*.json")):
+        raw = jf.read_text(encoding="utf-8")
+        assert leak_re.search(raw) is None, f"Absolute machine path leak found in {jf.name}"
+
+
+

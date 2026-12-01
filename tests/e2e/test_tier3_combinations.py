@@ -200,8 +200,8 @@ def test_c12_version_manifest_consistency_across_all_package_files(project_root:
     """Checks version synchronization across pyproject.toml and CITATION.cff."""
     pyproject = (project_root / "pyproject.toml").read_text(encoding="utf-8")
     citation = (project_root / "CITATION.cff").read_text(encoding="utf-8")
-    assert 'version = "0.3.0"' in pyproject
-    assert "version: 0.3.0" in citation
+    assert 'version = "0.3.1"' in pyproject
+    assert "version: 0.3.1" in citation
 
 
 def test_c13_documentation_and_codebase_symbol_consistency(project_root: Path):

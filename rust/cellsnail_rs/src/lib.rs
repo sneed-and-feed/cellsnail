@@ -14,17 +14,46 @@
 #![allow(clippy::needless_range_loop)]
 #![allow(clippy::identity_op)]
 
-#[cfg(all(not(feature = "std"), not(test)))]
+#[cfg(all(
+    not(feature = "std"),
+    not(test),
+    not(feature = "external-panic-handler")
+))]
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
-    loop {}
+    #[cfg(target_arch = "x86_64")]
+    unsafe {
+        core::arch::asm!("ud2", options(noreturn, nostack, nomem));
+    }
+    #[cfg(target_arch = "aarch64")]
+    unsafe {
+        core::arch::asm!("brk #1", options(noreturn, nostack, nomem));
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        core::arch::wasm32::unreachable();
+    }
+    #[cfg(not(any(
+        target_arch = "x86_64",
+        target_arch = "aarch64",
+        target_arch = "wasm32"
+    )))]
+    loop {
+        core::hint::spin_loop();
+    }
 }
 
-#[cfg(all(not(feature = "std"), not(test), not(windows), not(target_arch = "wasm32")))]
-#[no_mangle]
-pub extern "C" fn rust_eh_personality() {}
+#[cfg(all(
+    not(feature = "std"),
+    not(test),
+    not(feature = "external-panic-handler"),
+    not(windows),
+    not(target_arch = "wasm32")
+))]
+#[export_name = "rust_eh_personality"]
+pub extern "C" fn cellsnail_eh_personality() {}
 
-#[cfg(all(not(feature = "std"), not(test), target_os = "macos"))]
+#[cfg(all(not(feature = "std"), not(test), target_vendor = "apple"))]
 #[link(name = "System")]
 extern "C" {}
 
@@ -121,7 +150,13 @@ impl Default for CellSnailArena {
     }
 }
 
-static mut GLOBAL_CELLSNAIL_ARENA: CellSnailArena = CellSnailArena::new();
+#[repr(C, align(64))]
+struct GlobalArenaCell(core::cell::UnsafeCell<CellSnailArena>);
+
+unsafe impl Sync for GlobalArenaCell {}
+
+static GLOBAL_CELLSNAIL_ARENA: GlobalArenaCell =
+    GlobalArenaCell(core::cell::UnsafeCell::new(CellSnailArena::new()));
 
 // ============================================================================
 // Math Primitives & Multi-Target SIMD Helpers
@@ -463,7 +498,7 @@ pub unsafe extern "C" fn morse_gate_1d_f32(
         let v_zero = _mm256_setzero_ps();
         let v_thresh = _mm256_set1_ps(thresh);
 
-        while i + 8 <= n - 1 {
+        while i + 8 < n {
             let v_prev = _mm256_loadu_ps(in_ptr.add(i - 1));
             let v_curr = _mm256_loadu_ps(in_ptr.add(i));
             let v_next = _mm256_loadu_ps(in_ptr.add(i + 1));
@@ -498,7 +533,7 @@ pub unsafe extern "C" fn morse_gate_1d_f32(
         let v_zero = vdupq_n_f32(0.0);
         let v_thresh = vdupq_n_f32(thresh);
 
-        while i + 4 <= n - 1 {
+        while i + 4 < n {
             let v_prev = vld1q_f32(in_ptr.add(i - 1));
             let v_curr = vld1q_f32(in_ptr.add(i));
             let v_next = vld1q_f32(in_ptr.add(i + 1));
@@ -1101,21 +1136,21 @@ pub extern "C" fn cellsnail_arena_size_bytes() -> usize {
 
 #[no_mangle]
 pub unsafe extern "C" fn cellsnail_arena_init(arena: *mut CellSnailArena) {
-    if !arena.is_null() {
+    if !arena.is_null() && ((arena as usize) & 63) == 0 {
         core::ptr::write_bytes(arena as *mut u8, 0, core::mem::size_of::<CellSnailArena>());
     }
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn cellsnail_arena_reset(arena: *mut CellSnailArena) {
-    if !arena.is_null() {
+    if !arena.is_null() && ((arena as usize) & 63) == 0 {
         core::ptr::write_bytes(arena as *mut u8, 0, core::mem::size_of::<CellSnailArena>());
     }
 }
 
 #[no_mangle]
 pub extern "C" fn cellsnail_arena_global() -> *mut CellSnailArena {
-    unsafe { core::ptr::addr_of_mut!(GLOBAL_CELLSNAIL_ARENA) }
+    GLOBAL_CELLSNAIL_ARENA.0.get()
 }
 
 // ============================================================================

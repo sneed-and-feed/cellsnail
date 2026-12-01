@@ -18,12 +18,44 @@
 extern "C" {
 #endif
 
-#if defined(_MSC_VER)
+/* 64-byte cache-line alignment macros for C11, C++11, MSVC, GCC, and Clang */
+#if defined(__cplusplus) && (__cplusplus >= 201103L)
+  #define CELLSNAIL_ALIGN64 alignas(64)
+  #define CELLSNAIL_STRUCT_ALIGN64 alignas(64)
+  #define CELLSNAIL_MEMBER_ALIGN64
+#elif defined(_MSC_VER)
   #define CELLSNAIL_ALIGN64 __declspec(align(64))
+  #define CELLSNAIL_STRUCT_ALIGN64 __declspec(align(64))
+  #define CELLSNAIL_MEMBER_ALIGN64
+#elif defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L)
+  #define CELLSNAIL_ALIGN64 _Alignas(64)
+  #if defined(__GNUC__) || defined(__clang__)
+    #define CELLSNAIL_STRUCT_ALIGN64 __attribute__((aligned(64)))
+    #define CELLSNAIL_MEMBER_ALIGN64
+  #else
+    #define CELLSNAIL_STRUCT_ALIGN64
+    #define CELLSNAIL_MEMBER_ALIGN64 _Alignas(64)
+  #endif
 #elif defined(__GNUC__) || defined(__clang__)
   #define CELLSNAIL_ALIGN64 __attribute__((aligned(64)))
+  #define CELLSNAIL_STRUCT_ALIGN64 __attribute__((aligned(64)))
+  #define CELLSNAIL_MEMBER_ALIGN64
 #else
   #define CELLSNAIL_ALIGN64
+  #define CELLSNAIL_STRUCT_ALIGN64
+  #define CELLSNAIL_MEMBER_ALIGN64
+#endif
+
+/* Compile-time static assertion helper for C11, C++11, and C99 fallback */
+#if defined(__cplusplus) && (__cplusplus >= 201103L)
+  #define CELLSNAIL_STATIC_ASSERT(cond, msg) static_assert(cond, msg)
+#elif defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L)
+  #define CELLSNAIL_STATIC_ASSERT(cond, msg) _Static_assert(cond, msg)
+#else
+  #define CELLSNAIL_STATIC_ASSERT_JOIN2(a, b) a##b
+  #define CELLSNAIL_STATIC_ASSERT_JOIN(a, b) CELLSNAIL_STATIC_ASSERT_JOIN2(a, b)
+  #define CELLSNAIL_STATIC_ASSERT(cond, msg) \
+      typedef char CELLSNAIL_STATIC_ASSERT_JOIN(cellsnail_static_assert_line_, __LINE__)[(cond) ? 1 : -1]
 #endif
 
 #define CELLSNAIL_MAX_PIXELS 16384
@@ -33,6 +65,7 @@ extern "C" {
 #define CELLSNAIL_CRYOEM_SLAB_SIZE 32768
 #define CELLSNAIL_SE3_TWISTS_SIZE 6144
 #define CELLSNAIL_CONTACT_EDGES_SIZE 8192
+#define CELLSNAIL_ARENA_SIZE_BYTES 1303360
 
 #define CELLSNAIL_GENOMIC_VALID 0
 #define CELLSNAIL_ERR_GENOMIC_NULL_OR_EMPTY -1
@@ -40,14 +73,14 @@ extern "C" {
 #define CELLSNAIL_ERR_GENOMIC_UNSORTED_CHROMOSOMES -3
 #define CELLSNAIL_ERR_GENOMIC_UNSORTED_POSITIONS -4
 
-typedef struct {
+typedef struct GenomicInterval {
     uint32_t chrom_id;
     uint64_t start;
     uint64_t end;
 } GenomicInterval;
 
-typedef struct CELLSNAIL_ALIGN64 {
-    float spatial_input[16384];
+typedef struct CELLSNAIL_STRUCT_ALIGN64 CellSnailArena {
+    CELLSNAIL_MEMBER_ALIGN64 float spatial_input[16384];
     float spatial_output[16384];
     float salience_map[16384];
     float curl_buffer[16384];
@@ -63,6 +96,24 @@ typedef struct CELLSNAIL_ALIGN64 {
     float se3_twists[6144];
     uint32_t contact_edges[8192];
 } CellSnailArena;
+
+CELLSNAIL_STATIC_ASSERT(sizeof(GenomicInterval) == 24, "GenomicInterval must be 24 bytes");
+CELLSNAIL_STATIC_ASSERT(sizeof(CellSnailArena) == 1303360, "CellSnailArena must be 1,303,360 bytes");
+CELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, spatial_input) == 0, "offset 0 mismatch");
+CELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, spatial_output) == 65536, "offset 65536 mismatch");
+CELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, salience_map) == 131072, "offset 131072 mismatch");
+CELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, curl_buffer) == 196608, "offset 196608 mismatch");
+CELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, ring_buffer) == 262144, "offset 262144 mismatch");
+CELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, cell_cycle_mask) == 786432, "offset 786432 mismatch");
+CELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, genotype_tensor) == 851968, "offset 851968 mismatch");
+CELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, trajectory_buffer) == 852608, "offset 852608 mismatch");
+CELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, sheaf_coboundary) == 918144, "offset 918144 mismatch");
+CELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, multiomic_cov) == 983680, "offset 983680 mismatch");
+CELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, _pad) == 983824, "offset 983824 mismatch");
+CELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, cryoem_slab_in) == 983872, "offset 983872 mismatch");
+CELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, cryoem_slab_out) == 1114944, "offset 1114944 mismatch");
+CELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, se3_twists) == 1246016, "offset 1246016 mismatch");
+CELLSNAIL_STATIC_ASSERT(offsetof(CellSnailArena, contact_edges) == 1270592, "offset 1270592 mismatch");
 
 /* Arena Lifecycle */
 void cellsnail_arena_init(CellSnailArena* arena);

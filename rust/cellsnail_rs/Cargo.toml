@@ -1,10 +1,15 @@
 [package]
 name = "cellsnail_rs"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2021"
+rust-version = "1.87"
 authors = ["Noah Cohen"]
 description = "#![no_std] Rust SIMD and C-ABI library for 1D chromosomal CNV focal amplicon detection"
+repository = "https://github.com/sneed-and-feed/cellsnail"
+readme = "../../README.md"
 license = "CC0-1.0"
+keywords = ["no-std", "simd", "ffi", "bioinformatics", "genomics"]
+categories = ["no-std", "no-std::no-alloc", "science::bioinformatics", "mathematics"]
 
 [lib]
 crate-type = ["cdylib", "rlib", "staticlib"]
@@ -13,6 +18,7 @@ doctest = false
 [features]
 default = []
 std = []
+external-panic-handler = []
 
 [profile.dev]
 panic = "abort"

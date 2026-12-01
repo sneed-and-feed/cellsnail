@@ -81,7 +81,7 @@ from cellsnail.benchmark import (
     run_mode_b_blind_cross_validation,
 )
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 __author__ = "Noah Cohen"
 __license__ = "CC0-1.0"
 

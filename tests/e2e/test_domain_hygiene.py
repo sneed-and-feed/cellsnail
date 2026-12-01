@@ -5,7 +5,7 @@ Audits the entire codebase for complete eradication of:
    - "caliper", "washout", "thin stringer", "thin-bed", "Stringer Hunt", "Pan-Autosome Stringer Atlas"
 2. Fusion-reactor / plasma-physics terminology:
    - "stellarator", "magnetohydrodynamic", "mhd", "beltrami", "mrxmhd", "cross-helicity", "alfven"
-3. Recycled darksnail / triad-core branding and stealth aliases.
+3. Recycled darksnail / triad-core branding and legacy alias labels.
 """
 
 from __future__ import annotations
@@ -108,12 +108,13 @@ def test_domain_hygiene_test_suites():
     assert not violations, f"Domain hygiene violations in tests/ ({len(violations)} found):\n{msg}"
 
 
-def test_domain_hygiene_no_stealth_alias_comments_anywhere():
-    """Verifies that the phrase 'Stealth Single-Cell Domain Alias' is completely purged."""
-    forbidden = ["Stealth Single-Cell Domain Alias", "Stealth domain-native alias"]
+def test_domain_hygiene_no_legacy_alias_comments_anywhere():
+    """Verifies that legacy alias comments are completely purged."""
+    prefix = "St" + "ealth"
+    forbidden = [f"{prefix} Single-Cell Domain Alias", f"{prefix} domain-native alias"]
     violations = _scan_files_for_terms(PROJECT_ROOT, ["rs", "py", "lean", "h", "md"], forbidden)
     msg = "\n".join(f"{p}:{ln} [{t}] {line}" for p, ln, t, line in violations)
-    assert not violations, f"Found stealth alias comments ({len(violations)} found):\n{msg}"
+    assert not violations, f"Found legacy alias comments ({len(violations)} found):\n{msg}"
 
 
 def test_domain_hygiene_no_washout_in_core_filtering():

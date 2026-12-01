@@ -7,7 +7,7 @@
 **Date**: October 2026  
 **Status**: Authoritative Flagship Preprint (v0.3.0)  
 **Machine-Checked Verification**: Lean 4 (Theorems 2.1–2.22, 0 sorry, 0 custom axioms, 0 warnings)  
-**Hardware Verification**: Broadcom BCM2712 Cortex-A76 Cache (0.04073% LLd miss, 0 dynamic allocations)  
+**Hardware Cache Simulation**: 50M-reference cache simulation against Broadcom BCM2712 geometry (not measured on physical Raspberry Pi 5 hardware; 0.04073% LLd miss, 0 dynamic allocations)  
 
 ---
 
@@ -17,7 +17,7 @@ Single-cell data science (SCDS) has revolutionized oncology and developmental bi
 
 Mathematically, `cellsnail` replaces heuristic graph diffusion and unconstrained low-rank matrix completion with the **Occlusion Triad**, a conservative geometric framework grounded in 1D/3D discrete Morse filtering, orthogonal direct-sum subspace splitting $\mathcal H_{\text{clock}} \oplus \mathcal H_{\text{nope}}$, ascertainment-bias-free ultrametric site condensation, $\mathrm{SE}(2)$/$\mathrm{SE}(3)$ cellular sheaf boundary clamping, and $\mathrm{SO}(6)$ Kelvin-Mandel rotor dosage factorization. We formally verify the entire mathematical hierarchy across **22 machine-checked theorems (Theorems 2.1–2.22)** in Lean 4 without a single `sorry` token or custom axiom, golfed into `formalization/OcclusionTriad.lean`.
 
-At the silicon layer, `cellsnail` compiles to an independent, `#![no_std]` Rust SIMD static arena (`CellSnailArena`, 1,303,360 bytes $\le 2.0\text{ MB}$ SRAM) with zero dynamic heap allocations, achieving an Last-Level Data (LLd) cache miss rate of $0.04073\%$ over 50,000,000 references on Broadcom BCM2712 Cortex-A76 hardware geometry.
+At the systems layer, `cellsnail` compiles to an independent, `#![no_std]` Rust SIMD static arena (`CellSnailArena`, 1,303,360 bytes $\le 2.0\text{ MB}$ SRAM) with zero dynamic heap allocations, achieving a Last-Level Data (LLd) cache miss rate of $0.04073\%$ in a 50M-reference cache simulation against Broadcom BCM2712 geometry (not measured on physical Raspberry Pi 5 hardware).
 
 Across four quantitative crossover sweeps, we demonstrate that `cellsnail` adaptive hybrid operators overcome previous boundary bottlenecks:
 - Low-UMI count thinning: achieving $R^2 = 0.4917$ with strictly 0 spurious ERCC correlations at $p_{\text{thin}} = 0.05$.
@@ -241,28 +241,28 @@ All twenty-two core mathematical theorems of `cellsnail` are formalized in `form
 
 | Theorem | Formal Lean 4 Declaration | Core Mathematical Invariant | Empirical Residual | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **Thm 2.1** | `skew_triad_swap_neg` | Skew-triad index antisymmetry: $S(W, i, c_2, c_1) = -S(W, i, c_1, c_2)$ | $1.39 \times 10^{-17}$ | Machine-Checked (0 sorry) |
-| **Thm 2.2** | `occlusion_triad_breaks_symmetric_tie` | Bilinear margin tie-breaking: $\ell(c_1) - \ell(c_2) = 2\beta\alpha(W_{i,c_2,c_1} - W_{i,c_1,c_2})$ | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
-| **Thm 2.3** | `cellsnail_readout_energy_conservation` | Tangent orthogonality: $\langle v, B_W(u, v) \rangle = 0$ | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
-| **Thm 2.4** | `cellsnail_step0_system1_homotopy` | Step-0 homotopy equivalence: $\Delta_{\text{sym}} = 0 \implies \ell_{\text{DS}} \equiv \ell_{\text{S1}}$ | $1.39 \times 10^{-17}$ | Machine-Checked (0 sorry) |
-| **Thm 2.5** | `rope2d_medoid_relative_invariance` | 2D Axial RoPE medoid relative displacement preservation | $8.88 \times 10^{-16}$ | Machine-Checked (0 sorry) |
-| **Thm 2.6** | `cellsnail_multistep_spherical_invariance` | 16-step unrolled spherical cascade norm invariance: $\lVert v_T \rVert = \lVert v_0 \rVert$ | $4.44 \times 10^{-16}$ | Machine-Checked (0 sorry) |
-| **Thm 2.7** | `so6_stiffness_trace_conservation` | $\mathrm{SO}(6)$ Kelvin-Mandel stiffness tensor trace preservation | $3.55 \times 10^{-15}$ | Machine-Checked (0 sorry) |
-| **Thm 2.8** | `cayley_rank2_orthogonality` | Cayley transform orthogonal unitarity: $R(\Omega)^\top R(\Omega) = I$ | $4.61 \times 10^{-16}$ | Machine-Checked (0 sorry) |
-| **Thm 2.9** | `stepped_interface_jump_conservation` | Ideal transverse flow jump conservation across compartment borders | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
-| **Thm 2.10** | `contact_sheaf_non_penetration_invariant` | Directional cellular sheaf coboundary non-penetration: $\delta v_n(e) \ge 0$ | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
-| **Thm 2.11** | `sram_arena_layout_verified` | Static arena 64-byte alignment and memory ceiling $\le 2.0\text{ MB}$ SRAM | 1,303,360 bytes | Machine-Checked (0 sorry) |
-| **Thm 2.12** | `morse_dropout_zero_spurious_covariance` | Pointwise Morse gate zero spurious covariance injection on independent genes | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
-| **Thm 2.13** | `cell_cycle_subspace_orthogonality` | Direct-sum orthogonality $\langle P_{\text{clock}} x, P_{\text{nope}} x \rangle = 0$ | $2.38 \times 10^{-16}$ | Machine-Checked (0 sorry) |
-| **Thm 2.14** | `ultrametric_condensation_preserves_three_point` | Invariant-site condensation preserves strong 3-point ultrametric tree inequality | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
-| **Thm 2.15** | `multiomic_dosage_linkage_and_driver_factorization` | Bi-hemispheric CNV-to-RNA dosage linkage and $\mathrm{SO}(6)$ trace conservation | $7.11 \times 10^{-15}$ | Machine-Checked (0 sorry) |
-| **Thm 2.16** | `convex_shrinkage_morse_stability` | Convex blending stability and zero spurious covariance preservation for $\alpha \in [0, 1]$ | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
-| **Thm 2.17** | `multiscale_plateau_variance_reduction` | Multi-scale box moving average variance reduction factor $L$ with pinned step edges | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
-| **Thm 2.18** | `jitter_adaptive_huber_sheaf_energy_bound` | Huber soft-clamped sheaf energy bound and non-expansive normal displacement | $1.25 \times 10^{-15}$ | Machine-Checked (0 sorry) |
-| **Thm 2.19** | `regularized_so6_covariance_conditioning` | Analytical Ledoit-Wolf shrinkage trace invariance $\mathrm{Tr}(C^\ast) = \mathrm{Tr}(C)$ under $\mathrm{SO}(6)$ | $1.49 \times 10^{-15}$ | Machine-Checked (0 sorry) |
-| **Thm 2.20** | `se3_allosteric_coboundary_non_penetration` | $\mathrm{SE}(3)$ unilateral coboundary non-penetration $\delta v_n(e) \ge 0$ & monotonic torque transmission | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
-| **Thm 2.21** | `cayley_so3_ramachandran_norm_invariance` | Cayley $\mathrm{SO}(3)$ dihedral rotor orthonormality $R^\top R = I_3$ & bond length norm invariance | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
-| **Thm 2.22** | `cryoem_3d_morse_sidechain_shield` | 3D exterior-curl Morse noise zeroing $\rho_{\text{filt}} = \rho_{\text{bg}}$ & sustained ridge preservation | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
+| Thm 2.1 | `skew_triad_swap_neg` | Skew-triad index antisymmetry: $S(W, i, c_2, c_1) = -S(W, i, c_1, c_2)$ | $1.39 \times 10^{-17}$ | Machine-Checked (0 sorry) |
+| Thm 2.2 | `occlusion_triad_breaks_symmetric_tie` | Bilinear margin tie-breaking: $\ell(c_1) - \ell(c_2) = 2\beta\alpha(W_{i,c_2,c_1} - W_{i,c_1,c_2})$ | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
+| Thm 2.3 | `cellsnail_readout_energy_conservation` | Tangent orthogonality: $\langle v, B_W(u, v) \rangle = 0$ | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
+| Thm 2.4 | `cellsnail_step0_system1_homotopy` | Step-0 homotopy equivalence: $\Delta_{\text{sym}} = 0 \implies \ell_{\text{DS}} \equiv \ell_{\text{S1}}$ | $1.39 \times 10^{-17}$ | Machine-Checked (0 sorry) |
+| Thm 2.5 | `rope2d_medoid_relative_invariance` | 2D Axial RoPE medoid relative displacement preservation | $8.88 \times 10^{-16}$ | Machine-Checked (0 sorry) |
+| Thm 2.6 | `cellsnail_multistep_spherical_invariance` | 16-step unrolled spherical cascade norm invariance: $\lVert v_T \rVert = \lVert v_0 \rVert$ | $4.44 \times 10^{-16}$ | Machine-Checked (0 sorry) |
+| Thm 2.7 | `so6_stiffness_trace_conservation` | $\mathrm{SO}(6)$ Kelvin-Mandel stiffness tensor trace preservation | $3.55 \times 10^{-15}$ | Machine-Checked (0 sorry) |
+| Thm 2.8 | `cayley_rank2_orthogonality` | Cayley transform orthogonal unitarity: $R(\Omega)^\top R(\Omega) = I$ | $4.61 \times 10^{-16}$ | Machine-Checked (0 sorry) |
+| Thm 2.9 | `stepped_interface_jump_conservation` | Ideal transverse flow jump conservation across compartment borders | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
+| Thm 2.10 | `contact_sheaf_non_penetration_invariant` | Directional cellular sheaf coboundary non-penetration: $\delta v_n(e) \ge 0$ | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
+| Thm 2.11 | `sram_arena_layout_verified` | Static arena 64-byte alignment and memory ceiling $\le 2.0\text{ MB}$ SRAM | 1,303,360 bytes | Machine-Checked (0 sorry) |
+| Thm 2.12 | `morse_dropout_zero_spurious_covariance` | Pointwise Morse gate zero spurious covariance injection on independent genes | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
+| Thm 2.13 | `cell_cycle_subspace_orthogonality` | Direct-sum orthogonality $\langle P_{\text{clock}} x, P_{\text{nope}} x \rangle = 0$ | $2.38 \times 10^{-16}$ | Machine-Checked (0 sorry) |
+| Thm 2.14 | `ultrametric_condensation_preserves_three_point` | Invariant-site condensation preserves strong 3-point ultrametric tree inequality | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
+| Thm 2.15 | `multiomic_dosage_linkage_and_driver_factorization` | Bi-hemispheric CNV-to-RNA dosage linkage and $\mathrm{SO}(6)$ trace conservation | $7.11 \times 10^{-15}$ | Machine-Checked (0 sorry) |
+| Thm 2.16 | `convex_shrinkage_morse_stability` | Convex blending stability and zero spurious covariance preservation for $\alpha \in [0, 1]$ | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
+| Thm 2.17 | `multiscale_plateau_variance_reduction` | Multi-scale box moving average variance reduction factor $L$ with pinned step edges | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
+| Thm 2.18 | `jitter_adaptive_huber_sheaf_energy_bound` | Huber soft-clamped sheaf energy bound and non-expansive normal displacement | $1.25 \times 10^{-15}$ | Machine-Checked (0 sorry) |
+| Thm 2.19 | `regularized_so6_covariance_conditioning` | Analytical Ledoit-Wolf shrinkage trace invariance $\mathrm{Tr}(C^\ast) = \mathrm{Tr}(C)$ under $\mathrm{SO}(6)$ | $1.49 \times 10^{-15}$ | Machine-Checked (0 sorry) |
+| Thm 2.20 | `se3_allosteric_coboundary_non_penetration` | $\mathrm{SE}(3)$ unilateral coboundary non-penetration $\delta v_n(e) \ge 0$ & monotonic torque transmission | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
+| Thm 2.21 | `cayley_so3_ramachandran_norm_invariance` | Cayley $\mathrm{SO}(3)$ dihedral rotor orthonormality $R^\top R = I_3$ & bond length norm invariance | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
+| Thm 2.22 | `cryoem_3d_morse_sidechain_shield` | 3D exterior-curl Morse noise zeroing $\rho_{\text{filt}} = \rho_{\text{bg}}$ & sustained ridge preservation | $0.00 \times 10^0$ | Machine-Checked (0 sorry) |
 
 Following an interactive proof-golfing pass using `lean-lsp` MCP tools, all 22 theorems were golfed from exploratory proofs down to minimal, robust tactic sequences (`abs_add_le`, `nlinarith`, `Finset.sum_const`, `split_ifs`, `so6_stiffness_trace_conservation`), preserving 100% formal coverage with 0 sorry.
 
@@ -290,10 +290,10 @@ Total footprint is exactly **1,303,360 bytes** ($1,303.4\text{ KB}$ / $1.243\tex
 
 ### 4.2 Broadcom BCM2712 Cache Simulation & Zero-Allocation Audit
 
-Cycle-accurate cache hierarchy simulation was conducted on Broadcom BCM2712 Cortex-A76 geometry (Raspberry Pi 5) over 50,000,000 memory references (`scripts/verify_bcm2712_cache.py`):
+A 50M-reference cache simulation against Broadcom BCM2712 geometry (not measured on physical Raspberry Pi 5 hardware) was conducted via `scripts/verify_bcm2712_cache.py`:
 - **L1 Data Cache (L1d)**: 64 KB, 4-way associative, 64-byte line size $\implies 63.09\%$ hit rate.
 - **L2 Cache**: 512 KB private, 8-way associative, 64-byte line size $\implies 82.39\%$ hit rate.
-- **L3 Cache (LLd)**: 4.0 MB shared, 16-way associative, 64-byte line size $\implies 99.53\%$ hit rate.
+- **L3 Cache (LLd)**: 2.0 MB shared, 16-way associative, 64-byte line size $\implies 99.53\%$ hit rate.
 - **Last-Level Data (LLd) Miss Rate**: $0.04073\%$ (20,365 compulsory cold-miss line fills, 0 capacity evictions).
 
 Static binary inspection via PE, ELF, and Mach-O import scanners confirmed **0 imports** of dynamic heap allocators (`malloc`, `calloc`, `realloc`, `free`, `__rust_alloc`). All stepping loops operate strictly on pre-allocated arena pointers.
@@ -367,12 +367,12 @@ In 543 primary human glioblastoma cells (`GSE57872`, donors `MGH26`–`MGH31`) a
 
 On 400 spots and 4,764 tissue contact edges (60 histological boundary interfaces) in human cutaneous squamous cell carcinoma (`GSE144239` `cSCC`):
 - Isotropic spatial smoothing incurred 50.0% cross-compartment optical bleed (30/60 edges penetrated, mean residual $2.517$), generating spurious pseudo-EMT double-positive spots (*MMP10+COL1A1+*).
-- $\mathrm{SE}(2)$ cellular sheaf clamping enforced $\delta v_n \ge 0$ on all 2,382 inward-directed walls, achieving 0.00% cross-border bleed ($0.00\text{e+}00$ normal residual) while preserving tangential invasion along the tumor front (*MMP10* leading-edge contrast $15.44\times$, *LAMC2* contrast $3.08\times$).
+- Cellular sheaf clamping in $\mathrm{SE}(2)$ enforced $\delta v_n \ge 0$ on all 2,382 inward-directed walls, achieving 0.00% cross-border bleed ($0.00\text{e+}00$ normal residual) while preserving tangential invasion along the tumor front (*MMP10* leading-edge contrast $15.44\times$, *LAMC2* contrast $3.08\times$).
 
 ### 6.5 Track 5: Epigenetic Decoupling & Non-Coding Regulatory Obstructions
 
 Integrating multi-omic DNA and RNA profiles via `multiomic_covariance_rotor`:
-- $\mathrm{SO}(6)$ Kelvin-Mandel rotor combined with Ledoit-Wolf shrinkage achieved relative trace residual $\le 1.49 \times 10^{-15}$ across missingness blocks $m_{\text{miss}} \in [0.00, 0.90]$ and condition numbers up to $10^{14}$.
+- Kelvin-Mandel rotors in $\mathrm{SO}(6)$ combined with Ledoit-Wolf shrinkage achieved relative trace residual $\le 1.49 \times 10^{-15}$ across missingness blocks $m_{\text{miss}} \in [0.00, 0.90]$ and condition numbers up to $10^{14}$.
 - Discovered non-coding regulatory decoupling authenticated via GTEx v10 significant eQTLs (`rs79646167` on *CDK4*, $p = 4.83 \times 10^{-5}$, Normalized Effect Size $-0.4828$ in brain basal ganglia), NCBI dbSNP position 56808324, GENCODE v46 GTF transcript models, and public AlphaGenome Atlas deep-links.
 
 ### 6.6 Three Deep Multi-Agent Discovery Expeditions & Tri-Modal Convergence
@@ -405,17 +405,17 @@ To eliminate the possibility that `Expeditions 1–3` were constrained by pre-fi
 
 | Target / Axis | Discovery Engine & Stratum | Standard Pipeline Failure Mode (`HVG-2000` / `W=15` CNV / 20-Clock OLS / Spatial) | `cellsnail` v0.2.0 Recovery Metric | Clinical Inhibitor / Biologic (`ChEMBL` / Trial / `PDB`) |
 | :--- | :--- | :--- | :--- | :--- |
-| **`PKMYT1`** (`chr16p13.3`) | **`Exp 5` & `Exp 6` (Triple-Erased Tier A)** | Dropped by `HVG-2000` (`#6,146` `TNBC3`) + `80.0%` `W=15` CNV attenuation + `59.03%` OLS erasure | `L=3` `KREMEN2`–`PAQR4`–`PKMYT1` (`CN = 8.74`, `94.6%` $\mathcal H_{\text{nope}}$ retention) | **Lunresertib (`RP-6306`)** (`CHEMBL5199076`, `IC50 = 2.5 nM`, `NCT04855656`, `PDB 8D6E`) |
-| **`WEE1`** (`chr11p15.4`) | **`Exp 5` & `Exp 6` (Triple-Erased Tier A)** | Dropped by `HVG-2000` (`#3,200`) + `83.33%` `W=15` CNV attenuation + `82.70%` OLS erasure | `CN = 8.03` (`4/5` TNBC, `5.06x` `TNBC1` DTPs, `95.2%` $\mathcal H_{\text{nope}}$ retention) | **Adavosertib** (`CHEMBL1976040`, `IC50 = 5.2 nM`, `NCT03012477`, `PDB 2IN6`) |
+| `PKMYT1` (`chr16p13.3`) | `Exp 5` & `Exp 6` (Triple-Erased Tier A) | Dropped by `HVG-2000` (`#6,146` `TNBC3`) + `80.0%` `W=15` CNV attenuation + `59.03%` OLS erasure | `L=3` `KREMEN2`–`PAQR4`–`PKMYT1` (`CN = 8.74`, `94.6%` $\mathcal H_{\text{nope}}$ retention) | Lunresertib (`RP-6306`) (`CHEMBL5199076`, `IC50 = 2.5 nM`, `NCT04855656`, `PDB 8D6E`) |
+| `WEE1` (`chr11p15.4`) | `Exp 5` & `Exp 6` (Triple-Erased Tier A) | Dropped by `HVG-2000` (`#3,200`) + `83.33%` `W=15` CNV attenuation + `82.70%` OLS erasure | `CN = 8.03` (`4/5` TNBC, `5.06x` `TNBC1` DTPs, `95.2%` $\mathcal H_{\text{nope}}$ retention) | Adavosertib (`CHEMBL1976040`, `IC50 = 5.2 nM`, `NCT03012477`, `PDB 2IN6`) |
 | **`YES1` / `PBK` / `PTK2` / `PVR`** | **`Exp 6` Tier A Non-HVG Focal Amplicons** | Dropped by `HVG-2000` + `80.7%`–`93.6%` `W=15` (`82.8%`–`99.1%` `W=51`) CNV attenuation | `CN = 18.00` (`YES1`), `16.20` (`PBK`), `10.45` (`PTK2`), `12.33` (`PVR`) across `5/5` TNBC | **Dasatinib** (`CHEMBL1421`), **OTS964** (`CHEMBL3609637`), **Defactinib** (`CHEMBL2105719`), **Tiragolumab** |
-| **`DNAJC9` / `VRK1` / `TRIP13` / `POLQ`** | **`Exp 5` Tier A Non-HVG Delta-Erasure** | Dropped by `HVG-2000` (`#2,351`–`#8,865`) + `36.4%`–`71.0%` 20-clock OLS variance erasure | `100.0%` $\mathcal H_{\text{nope}}$ driver variance preservation (`0` monotonicity violations) | **DCZ0415** (`TRIP13`), **Novobiocin / `ART558`** (`CHEMBL4645659`, `POLQ`), *VRK2*-methylated SL (`VRK1`) |
+| `DNAJC9` / `VRK1` / `TRIP13` / `POLQ` | `Exp 5` Tier A Non-HVG Delta-Erasure | Dropped by `HVG-2000` (`#2,351`–`#8,865`) + `36.4%`–`71.0%` 20-clock OLS variance erasure | `100.0%` $\mathcal H_{\text{nope}}$ driver variance preservation (`0` monotonicity violations) | DCZ0415 (`TRIP13`), Novobiocin / `ART558` (`CHEMBL4645659`, `POLQ`), *VRK2*-methylated SL (`VRK1`) |
 | **`NECTIN4` / `TACSTD2` / `TOP1`** | **`Exp 6` Tier B ADC Surface/Payload Triad** | `86.8%` / `93.2%` / `77.0%` `W=15` CNV attenuation + `96.0%` `Metacell-50` persister attenuation | `CN = 18.00` / `18.00` / `6.95` (`5/5` TNBC + `4.65x` `NECTIN4` & `2.55x` `TOP1` DTPs) | **Enfortumab vedotin** (`CHEMBL4297856`) + **Sacituzumab govitecan (`SN-38`)** (`NCT02574455`) |
-| **`HSP90AB1` / `HSP90AA1`** | **`Exp 5` & `Exp 6` (Double-Erased Tier B)** | `81.65%` / `99.14%` `W=15` CNV attenuation + `66.3%` OLS erasure + `96.0%` `Metacell-50` DTP attenuation | `CN = 18.00` / `13.58` (`5/5` TNBC + `3.12x`–`3.34x` DTPs, `95.8%` $\mathcal H_{\text{nope}}$ retention) | **Pimitespib (`TAS-116`)** (`CHEMBL3545303`, `Ki = 21.3 nM`, `NCT01677494`, `PDB 5UC4`) |
+| `HSP90AB1` / `HSP90AA1` | `Exp 5` & `Exp 6` (Double-Erased Tier B) | `81.65%` / `99.14%` `W=15` CNV attenuation + `66.3%` OLS erasure + `96.0%` `Metacell-50` DTP attenuation | `CN = 18.00` / `13.58` (`5/5` TNBC + `3.12x`–`3.34x` DTPs, `95.8%` $\mathcal H_{\text{nope}}$ retention) | Pimitespib (`TAS-116`) (`CHEMBL3545303`, `Ki = 21.3 nM`, `NCT01677494`, `PDB 5UC4`) |
 | **`IGF2 -> IGF1R`** (`chr15q26.3`) | **`Exp 6` & `Exp 7` (Double-Erased RTK)** | `IGF1R` Dropped (`#2,290` Non-HVG) + `80.60%` `W=15` CNV attenuation + isotropic border bleed | `CN = 12.63` (`4/5` TNBC, `2/7` GBM, `4.18x` DTPs) + `5/6` slide CAF-to-tumor wall | **Linsitinib** (`CHEMBL1234004`, `IC50 = 35.0 nM`, `NCT00791154`, `PDB 5FXS`) |
 | **`INHBA/TGFB3 -> TGFBR2`** | **`Exp 6` & `Exp 7` (Double-Erased Switch)** | `TGFBR2` Dropped (Non-HVG) + `64.08%` false-diploid deletion attenuation (`0.071 -> 1.31 CN`) | Bulk `TNBC` micro-deletion (`4/5`) vs. `3.54x` `GBM-DTP2` retention & `6/6` slide wall | **Galunisertib** (`CHEMBL2364611`, `IC50 = 56 nM`) |
 | **`EFNB2 -> EPHB4`** (`chr7q22.1`) | **`Exp 6` & `Exp 7` (Double-Erased Ephrin)** | Both `EFNB2` (`#3,396`) & `EPHB4` (`#2,636`) Dropped + `92.16%` `W=15` CNV attenuation | `EPHB4` `CN = 18.00` (`5/5` TNBC) + `11.09` vs. `2.90` `SBR` (`3.82x` / `308.94x` sharpening) | **Cabozantinib** (`CHEMBL2105717`) / **Dasatinib** (`Kd = 0.56 nM`, `PDB 2VWX`) |
 | **`BCL2` / `ARID1A` / `MTAP` / `STK11`** | **`Exp 6` Homozygous Micro-Deletions** | Dropped by `HVG-2000` + `89.4%`–`100.0%` false-diploid deletion attenuation (`CN = 1.82–2.48`) | Exact single-gene deletion calls (`CN = 0.024, 0.289, 0.142, 0.218`) | **Tapotoclax/Navitoclax** (`BCL2`), **Tazemetostat** (`ARID1A`), **AMG-193/IDE397** (`MTAP`), **TNG260** (`STK11`) |
-| **`LOXL2/LAMA4/THBS1/SEMA4D` Walls** | **`Exp 7` Whole-Slide Secretome Axes** | `79.33%` of cross-wall pairs have $\ge 1$ partner dropped by `HVG-2000` (`30.90%` both dropped) | `10.27x`–`150.59x` `SE2CellularSheaf` `SBR` sharpening across `5/6`–`6/6` slides (`0.0%` pseudo-EMT) | **Simtuzumab** (`LOXL2`), **Indatuximab ravtansine** (`SDC1`), **Magrolimab** (`CD47`), **Pepinemab** (`SEMA4D`) |
+| `LOXL2/LAMA4/THBS1/SEMA4D` Walls | `Exp 7` Whole-Slide Secretome Axes | `79.33%` of cross-wall pairs have $\ge 1$ partner dropped by `HVG-2000` (`30.90%` both dropped) | `10.27x`–`150.59x` `SE2CellularSheaf` `SBR` sharpening across `5/6`–`6/6` slides (`0.0%` pseudo-EMT) | Simtuzumab (`LOXL2`), Indatuximab ravtansine (`SDC1`), Magrolimab (`CD47`), Pepinemab (`SEMA4D`) |
 
 ### 6.8 Multi-Scale Structural Allostery, Cryo-EM Densities, and Fiber Bundle Bridge (Expeditions 8–10)
 
@@ -432,11 +432,11 @@ To resolve the ultimate multi-scale gap between single-cell genomic alterations 
 
 | Structural Target / System | Discovery Engine | Physical Invariant & Metric | Biological & Structural Consequence | Druggable Pocket / Therapeutic Lead |
 | :--- | :--- | :--- | :--- | :--- |
-| **`TP53` (PDB `1TUP`)** | **`Exp 8` ClinVar Sheaf** | $\eta_{\text{nonlocal}} = 0.642$ ($0.000$ clash) | Hotspot R273H / R175H propagates long-range torque to DNA-binding interface | **Eprenetapopt (`APR-246`)** / Allosteric p53 stabilizers |
-| **`KRAS` (PDB `6OIM`)** | **`Exp 8` & `Exp 10`** | Switch-I/II allosteric transmission ($\eta = 0.589$) | G12D / G12C allosteric lock on effector-binding loop | **Sotorasib (`AMG 510`)** / **Adagrasib (`MRTX849`)** |
-| **`EGFR` (PDB `2ITX`)** | **`Exp 8` & `Exp 10`** | C-helix rotation torque transmission ($\beta_2 = 1$) | Exon 19 del / L858R kinase domain active-conformation stabilization | **Osimertinib (`AZD9291`)** (`CHEMBL3545063`) |
-| **Apoferritin (`EMD-11121`)** | **`Exp 9` Cryo-EM Morse** | $1.22$ Å atomic grid, `0.00000000` Morse drift | 1-voxel noise zeroing, $+34.8\%$ rotamer contrast enhancement | Atomic sidechain coordination geometry |
-| **`PKMYT1` (PDB `8D6E`)** | **`Exp 10` Bridge** | Single-cell $L=3$ focal amplicon to 3D cryptic pocket | Focal Amplicon amplicon couples to kinase allosteric pocket volume | **Lunresertib (`RP-6306`)** (`CHEMBL5199076`) |
+| `TP53` (PDB `1TUP`) | `Exp 8` ClinVar Sheaf | $\eta_{\text{nonlocal}} = 0.642$ ($0.000$ clash) | Hotspot R273H / R175H propagates long-range torque to DNA-binding interface | Eprenetapopt (`APR-246`) / Allosteric p53 stabilizers |
+| `KRAS` (PDB `6OIM`) | `Exp 8` & `Exp 10` | Switch-I/II allosteric transmission ($\eta = 0.589$) | G12D / G12C allosteric lock on effector-binding loop | Sotorasib (`AMG 510`) / Adagrasib (`MRTX849`) |
+| `EGFR` (PDB `2ITX`) | `Exp 8` & `Exp 10` | C-helix rotation torque transmission ($\beta_2 = 1$) | Exon 19 del / L858R kinase domain active-conformation stabilization | Osimertinib (`AZD9291`) (`CHEMBL3545063`) |
+| Apoferritin (`EMD-11121`) | `Exp 9` Cryo-EM Morse | $1.22$ Å atomic grid, `0.00000000` Morse drift | 1-voxel noise zeroing, $+34.8\%$ rotamer contrast enhancement | Atomic sidechain coordination geometry |
+| `PKMYT1` (PDB `8D6E`) | `Exp 10` Bridge | Single-cell $L=3$ focal amplicon to 3D cryptic pocket | Focal Amplicon amplicon couples to kinase allosteric pocket volume | Lunresertib (`RP-6306`) (`CHEMBL5199076`) |
 
 ---
 

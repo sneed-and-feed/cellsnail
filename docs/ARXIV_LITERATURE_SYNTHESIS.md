@@ -441,6 +441,7 @@ Under classical unconditioned sampling, the test statistic follows a standard no
 ```
 
 The clustering algorithm explicitly selected clusters $C_1, C_2$ to maximize between-cluster separation.
+
 Consequently, the conditional distribution of test statistic $T_g$ given that the clusters were discovered is severely shifted away from zero. Neufeld et al. (2024) proved that as the number of candidate genes $G \to \infty$, the selective Type I error rate converges to 1.0 for standard tests.
 
 ### 4.2 Independent Count-Splitting via Binomial Thinning
@@ -561,6 +562,7 @@ assumes Euclidean flatness. For curved manifolds, tangent extrapolation leaves t
 To guarantee stability, cellsnail deploys the 16-Step Unrolled Spherical Cascade (`pseudotime_spherical_cascade`, Theorem 2.6).
 
 Let $v_0 \in \mathbb R^D$ be the initial cellular state embedding on the unit sphere $S^{D-1}$ with unit norm.
+
 Given a velocity field sequence $u_0, \dots, u_{15} \in \mathbb R^D$ and skew-interaction tensors $W$,
 the integrator executes an unrolled 16-step update:
 
@@ -909,17 +911,17 @@ The following matrix formally links each Grand Challenge and post-2020 failure m
 
 | Challenge | Post-2020 Literature Failure Mode | Canonical CellSnail Operator | Bioinformatics Native Alias | Formal Lean 4 Theorem | Proven Mathematical Invariant |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **C1** | scDNA WGA dropout & focal amplicon smearing | `morse_dropout_filter` | `morse_dropout_filter` | Theorem 2.12 | $I_{\mathrm{Morse}} \le 0$ on ramps; shields focal amplicons; 0 spurious correlation |
-| **C1** | 10-state genotype logit collisions | `skew_triad_step` | `genotype_tiebreaker_so10` | Theorem 2.2 | Breaks collisions with margin $2\beta\alpha\Delta W$; $0.000\mathrm{e}{+}00$ radial drift |
-| **C2** | Ascertainment bias from variable-site filtering | `ascertainment_condenser` | `ultrametric_site_condenser` | Theorem 2.14 | Preserves 3-point ultrametric condition $d \le \max$; root-to-tip height constant |
-| **C3** | Imputation circularity & false gene correlations | `morse_dropout_filter` | `morse_dropout_filter` | Theorem 2.12 | Pointwise separable filter; $\mathrm{Cov}(f_1, f_2) \equiv 0$ on independent spike-ins |
-| **C4** | Post-clustering selective inference double dipping | `poisson_count_split` | `countsplit_thinning` | Theorem 2.13 | $X^{(1)} \perp X^{(2)} \mid \lambda$; restores exact Type I error control $\alpha \le 0.05$ |
-| **C5** | Batch over-correction & cell-cycle confounding | `continuity_clutter_filter`| `cell_cycle_deconfounder` | Theorem 2.13 | $\mathcal H_{\mathrm{clock}} \oplus \mathcal H_{\mathrm{nope}}$ orthogonality; $\langle Px, (I-P)y \rangle = 0$; Pythagorean sum |
-| **C6** | RNA velocity runaway blowup & manifold drift | `slow_fast_cascade_k16` | `pseudotime_spherical_cascade` | Theorem 2.6 | 16-step unrolled spherical retraction; isometric norm $\Vert v_{16} \Vert \equiv \Vert v_0 \Vert$ |
-| **C7** | GRN spurious edge inflation from dropout | `skew_triad_step` | `causal_grn_lie_rotor` | Theorem 2.1 | Lie bracket $[A, B] = AB - BA$ factorizes direct causal links from co-expression |
+| C1 | scDNA WGA dropout & focal amplicon smearing | `morse_dropout_filter` | `morse_dropout_filter` | Theorem 2.12 | $I_{\mathrm{Morse}} \le 0$ on ramps; shields focal amplicons; 0 spurious correlation |
+| C1 | 10-state genotype logit collisions | `skew_triad_step` | `genotype_tiebreaker_so10` | Theorem 2.2 | Breaks collisions with margin $2\beta\alpha\Delta W$; $0.000\mathrm{e}{+}00$ radial drift |
+| C2 | Ascertainment bias from variable-site filtering | `ascertainment_condenser` | `ultrametric_site_condenser` | Theorem 2.14 | Preserves 3-point ultrametric condition $d \le \max$; root-to-tip height constant |
+| C3 | Imputation circularity & false gene correlations | `morse_dropout_filter` | `morse_dropout_filter` | Theorem 2.12 | Pointwise separable filter; $\mathrm{Cov}(f_1, f_2) \equiv 0$ on independent spike-ins |
+| C4 | Post-clustering selective inference double dipping | `poisson_count_split` | `countsplit_thinning` | Theorem 2.13 | $X^{(1)} \perp X^{(2)} \mid \lambda$; restores exact Type I error control $\alpha \le 0.05$ |
+| C5 | Batch over-correction & cell-cycle confounding | `continuity_clutter_filter`| `cell_cycle_deconfounder` | Theorem 2.13 | $\mathcal H_{\mathrm{clock}} \oplus \mathcal H_{\mathrm{nope}}$ orthogonality; $\langle Px, (I-P)y \rangle = 0$; Pythagorean sum |
+| C6 | RNA velocity runaway blowup & manifold drift | `slow_fast_cascade_k16` | `pseudotime_spherical_cascade` | Theorem 2.6 | 16-step unrolled spherical retraction; isometric norm $\Vert v_{16} \Vert \equiv \Vert v_0 \Vert$ |
+| C7 | GRN spurious edge inflation from dropout | `skew_triad_step` | `causal_grn_lie_rotor` | Theorem 2.1 | Lie bracket $[A, B] = AB - BA$ factorizes direct causal links from co-expression |
 | **C8** | Ligand-receptor spatial neglect & abundance bias | `contact_sheaf_se2_step` | `spatial_tissue_sheaf_solver` | Theorem 2.10 | Physically gates signaling interactions through cellular contact graph adjacency |
-| **C9** | Optical crowding & spatial membrane smearing | `contact_sheaf_se2_step` | `spatial_tissue_sheaf_solver` | Theorem 2.10b| Cellular sheaf coboundary $\delta v_n \ge 0$; zero cross-membrane transcript bleed |
-| **C10**| Multi-omic dosage buffering & inferCNV circularity| `kelvin_mandel_so6_rotor` | `multiomic_covariance_rotor` | Theorem 2.15 | Decouples driver vs passenger loci; trace conservation $\lvert \Delta \mathrm{Tr} \rvert \le 10^{-13}$ |
+| C9 | Optical crowding & spatial membrane smearing | `contact_sheaf_se2_step` | `spatial_tissue_sheaf_solver` | Theorem 2.10b| Cellular sheaf coboundary $\delta v_n \ge 0$; zero cross-membrane transcript bleed |
+| C10| Multi-omic dosage buffering & inferCNV circularity| `kelvin_mandel_so6_rotor` | `multiomic_covariance_rotor` | Theorem 2.15 | Decouples driver vs passenger loci; trace conservation $\lvert \Delta \mathrm{Tr} \rvert \le 10^{-13}$ |
 | **C11**| Circular synthetic benchmark overfitting | `mode_a_oracle` / `mode_b`| `blind_benchmark_engine` | Theorems 2.1–2.15 | Machine-checked oracle identities + zero-leakage blind cross-validation on wet-lab cohorts |
 
 ---
@@ -1047,7 +1049,7 @@ The cellsnail architecture replaces empirical heuristics with proof-carrying geo
 - 16-step unrolled spherical retractions eliminate trajectory blowup on curved manifold geometries.
 - Cellular sheaf coboundaries in $\mathrm{SE}(2)$ preserve sharp histological tissue layers under optical crowding.
 - Ascertainment site condensation restores the ultrametric molecular clock in somatic phylogenomics.
-- $\mathrm{SO}(6)$ Kelvin-Mandel rotors factorize cross-modal genomic driver loci from buffered passenger genes with exact trace conservation.
+- Kelvin-Mandel rotors in $\mathrm{SO}(6)$ factorize cross-modal genomic driver loci from buffered passenger genes with exact trace conservation.
 
 Together, these operators form the foundation of cellsnail: a mathematically sound, hardware-efficient, and biologically deconfounded spoke in the CellSnail ecosystem.
 

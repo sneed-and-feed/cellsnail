@@ -122,9 +122,9 @@ Transmembrane GPCR and ion-channel ligand-binding pockets contain hydrophobic ar
 
 | Benchmark Regime | Resolution | Grid Shape | CellSnail Water Recovery | CellSnail Glitch Rejection | CellSnail RMSE Reduction | B-Factor Glitch Amplification | Peak Heap Memory |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Apoferritin (EMD-11121)** | $1.25\text{ \AA}$ | $32^3$ | **100.0%** | **100.0%** | **99.81%** | +413.95% | **0.35 MB** |
-| **GroEL ATP Pocket (EMD-0406)** | $1.90\text{ \AA}$ | $32^3$ | **100.0%** | **100.0%** | **99.82%** | +421.32% | **0.35 MB** |
-| **Membrane Dock (1.7 Å)** | $1.70\text{ \AA}$ | $32^3$ | **100.0%** | **100.0%** | **99.84%** | +417.51% | **0.35 MB** |
+| Apoferritin (EMD-11121) | $1.25\text{ \AA}$ | $32^3$ | 100.0% | 100.0% | 99.81% | +413.95% | 0.35 MB |
+| GroEL ATP Pocket (EMD-0406) | $1.90\text{ \AA}$ | $32^3$ | 100.0% | 100.0% | 99.82% | +421.32% | 0.35 MB |
+| Membrane Dock (1.7 Å) | $1.70\text{ \AA}$ | $32^3$ | 100.0% | 100.0% | 99.84% | +417.51% | 0.35 MB |
 | **Macro Average** | — | — | **100.0%** | **100.0%** | **99.82%** | **+417.59%** | **0.35 MB** |
 
 ---

@@ -37,13 +37,13 @@ allocates three dense `float64` matrices (`X_cent`, `fitted_clock`, and `residua
 
 | Pipeline / Algorithm | Asymptotic Time Complexity | Active Working Space Complexity | Working Memory at $N=500, G=33,694$ | Working Memory at $N=5,000, G=33,694$ | Working Memory at $N=100,000, G=33,694$ | Forced Preprocessing Compromise |
 | :--- | :--- | :--- | :---: | :---: | :---: | :--- |
-| **`Scanpy` / `Seurat` (`PCA` + `kNN` + `OLS`)** | $O(N^2 G + N G k_{\mathrm{pca}})$ | $O(N^2 + N G)$ dense `f64` heap | `130.44 MB` | `1,476.06 MB` | `102,000.43 MB` | Truncates transcriptome to `n_top_genes = 2000` HVGs (discards `66.4%`–`94.1%` of genes) |
-| **`MAGIC` (`t`-Step Markov Diffusion)** | $O(N^2 G + t N^2 G)$ | $O(N^2 + N G)$ dense `f32`/`f64` heap | `130.44 MB` | `1,476.06 MB` | `102,000.43 MB` | Injects spurious cross-gene correlation ($C_{\mathrm{spur}} = 0.2587$ on `ERCC92`) & smears spatial walls |
-| **`ALRA` (Truncated SVD + Quantile Gate)** | $O(N G \min(N, G))$ | $O(N G + N \min(N, G))$ dense heap | `160.67 MB` | `1,606.66 MB` | `32,133.10 MB` | Erases rare ($\lt 1\%$) persister subclones when singular energy $p \Vert \Delta \mu \Vert^2 \lt \sigma_k^2$ |
-| **`OLS` Cell-Cycle `regress_out`** | $O(N G k_{\mathrm{clock}} + N k_{\mathrm{clock}}^2)$ | $O(3 N G)$ dense `f64` heap | `385.62 MB` | `3,856.20 MB` | `77,124.02 MB` | Over-subtracts `52%`–`82%` of proliferation-coupled DNA repair & chromatin remodeling variance |
-| **`HMMcopy` / `CopyKAT` / `inferCNV`** | $O(N G W + N^2 G)$ | $O(N G + N^2)$ dense heap | `64.27 MB` | `642.66 MB` | `12,853.24 MB` | Moving window $W \in \lbrace 15, 25, 51, 101 \rbrace$ attenuates $L=1\text{–}3$ gene focal amplicons by $R(L,W) = \min(1, L/W)$ |
-| **`SEACells` / `MetaCell-50` Pooling** | $O(N^2 G + N K_{\mathrm{arch}}^2)$ | $O(N^2 + (N/50) G)$ heap | `65.54 MB` | `502.31 MB` | `40,128.53 MB` | Dilutes $0.40\%\text{–}0.74\%$ persisters by $12.5\times\text{–}25.0\times$ (`92%`–`96%` loss) & collapses spatial walls |
-| **`CellSnail` `WholeGenomeArenaStreamer`** | $\mathbf{O(N G)}$ **linear single-pass** | $\mathbf{O(1)}$ **static SRAM (`983,872 B`)** | **`0.9383 MB`** | **`0.9383 MB`** | **`0.9383 MB`** | **Zero compromise: streams all `33,694` genes & single cells with `0.0` tiling discrepancy** |
+| `Scanpy` / `Seurat` (`PCA` + `kNN` + `OLS`) | $O(N^2 G + N G k_{\mathrm{pca}})$ | $O(N^2 + N G)$ dense `f64` heap | `130.44 MB` | `1,476.06 MB` | `102,000.43 MB` | Truncates transcriptome to `n_top_genes = 2000` HVGs (discards `66.4%`–`94.1%` of genes) |
+| `MAGIC` (`t`-Step Markov Diffusion) | $O(N^2 G + t N^2 G)$ | $O(N^2 + N G)$ dense `f32`/`f64` heap | `130.44 MB` | `1,476.06 MB` | `102,000.43 MB` | Injects spurious cross-gene correlation ($C_{\mathrm{spur}} = 0.2587$ on `ERCC92`) & smears spatial walls |
+| `ALRA` (Truncated SVD + Quantile Gate) | $O(N G \min(N, G))$ | $O(N G + N \min(N, G))$ dense heap | `160.67 MB` | `1,606.66 MB` | `32,133.10 MB` | Erases rare ($\lt 1\%$) persister subclones when singular energy $p \Vert \Delta \mu \Vert^2 \lt \sigma_k^2$ |
+| `OLS` Cell-Cycle `regress_out` | $O(N G k_{\mathrm{clock}} + N k_{\mathrm{clock}}^2)$ | $O(3 N G)$ dense `f64` heap | `385.62 MB` | `3,856.20 MB` | `77,124.02 MB` | Over-subtracts `52%`–`82%` of proliferation-coupled DNA repair & chromatin remodeling variance |
+| `HMMcopy` / `CopyKAT` / `inferCNV` | $O(N G W + N^2 G)$ | $O(N G + N^2)$ dense heap | `64.27 MB` | `642.66 MB` | `12,853.24 MB` | Moving window $W \in \lbrace 15, 25, 51, 101 \rbrace$ attenuates $L=1\text{–}3$ gene focal amplicons by $R(L,W) = \min(1, L/W)$ |
+| `SEACells` / `MetaCell-50` Pooling | $O(N^2 G + N K_{\mathrm{arch}}^2)$ | $O(N^2 + (N/50) G)$ heap | `65.54 MB` | `502.31 MB` | `40,128.53 MB` | Dilutes $0.40\%\text{–}0.74\%$ persisters by $12.5\times\text{–}25.0\times$ (`92%`–`96%` loss) & collapses spatial walls |
+| `CellSnail` `WholeGenomeArenaStreamer` | $\mathbf{O(N G)}$ linear single-pass | $\mathbf{O(1)}$ static SRAM (`983,872 B`) | `0.9383 MB` | `0.9383 MB` | `0.9383 MB` | Zero compromise: streams all `33,694` genes & single cells with `0.0` tiling discrepancy |
 
 ---
 
@@ -72,9 +72,9 @@ In `rust/cellsnail_rs/src/lib.rs`, `CellSnailArena` is declared as a `#[repr(C, 
 | `_pad` | `983,824` | `48` | `u8` (`1 B`) | `48 B` | `0.0469 KB` | Tail padding enforcing exact 64-byte cache-line multiple (`983,872 % 64 == 0`) |
 | **Total (`CellSnailArena`)** | **`0`–`983,872`** | — | **`#[repr(C, align(64))]`** | **`983,872 B`** | **`960.8125 KB`** | **`46.9147%` of `2.0 MB` shared L3 SRAM (`1,113,280 B` headroom); `0` heap allocations** |
 
-### 2.2 Broadcom `BCM2712` (`ARM Cortex-A76`) Hardware Cache Verification
+### 2.2 Broadcom `BCM2712` (`ARM Cortex-A76`) Geometry Cache Simulation
 
-Physical hardware profiling on a `Broadcom BCM2712` (`ARM Cortex-A76` @ `2.4 GHz`, `64 KB` L1d, `512 KB` per-core L2, `2.0 MB` shared L3, Linux `perf stat`) recorded in `results/bcm2712_cache_receipts.json` confirms why the `CellSnailArena` geometry achieves near-ideal silicon efficiency:
+A 50M-reference cache simulation against Broadcom BCM2712 geometry (not measured on physical Raspberry Pi 5 hardware; `ARM Cortex-A76` geometry: `64 KB` L1d, `512 KB` per-core L2, `2.0 MB` shared L3) recorded in `results/bcm2712_cache_receipts.json` confirms why the `CellSnailArena` geometry achieves near-ideal cache residency:
 - Each `65,536 B` (`16,384 f32`) spatial slot (`spatial_input`, `spatial_output`, `salience_map`, `curl_buffer`) matches the **`64 KB` L1d cache** capacity byte-for-byte.
 - The `524,288 B` (`131,072 f32`) `ring_buffer` matches the **`512 KB` private L2 cache** capacity byte-for-byte.
 - The entire `983,872 B` arena resides inside the **`2,097,152 B` (`2.0 MB`) shared L3 cache**, sustaining a **`99.53%` L3 cache hit rate** (`0.03075%` LLd miss rate; `199,792` LLd misses across `649,731,636` L1d loads) across `50,000` single-thread and `200,000` 4-thread streaming iterations.
@@ -107,19 +107,19 @@ flowchart LR
 
 ### 3.1 Proposition 4.1: Exact 1-Halo Tiling for Operator 1 (`stream_morse_dropout_1d`)
 
-**Statement.** *Let $v \in \mathbb{R}^M$ be a 1D signal of arbitrary length $M$ (e.g., $M = G = 33,694$ chromosomal genes or $M = N G = 1.685 \times 10^8$ flattened matrix entries). The discrete Discrete Morse salience gate (`morse_dropout_filter_f32` / `morse_gate_1d_f32`)*
+**Statement.** Let $v \in \mathbb{R}^M$ be a 1D signal of arbitrary length $M$ (e.g., $M = G = 33,694$ chromosomal genes or $M = N G = 1.685 \times 10^8$ flattened matrix entries). The discrete Morse salience gate (`morse_dropout_filter_f32` / `morse_gate_1d_f32`)
 
 ```math
 I_{\mathrm{Morse}}(z) = \big(v(z) - v(z-1)\big)\big(v(z) - v(z+1)\big), \quad \hat{v}(z) = \begin{cases} v(z), & \text{if } v(z) \gt \max(\tau, \sigma_{\mathrm{MAD}}) \text{ and } v(z) \gt v(z-1) \text{ and } v(z) \gt v(z+1), \\ 0, & \text{otherwise}, \end{cases}
 ```
 
-*is a radius $r = 1$ three-point stencil. Partitioning $[0, M)$ into $K = \lceil M / C \rceil$ core intervals $[s(k), e(k))$ of width $C = 16,382$ and staging each extended tile $[s(k) - h(L), e(k) + h(R))$ with left and right halo widths*
+is a radius $r = 1$ three-point stencil. Partitioning $[0, M)$ into $K = \lceil M / C \rceil$ core intervals $[s(k), e(k))$ of width $C = 16,382$ and staging each extended tile $[s(k) - h(L), e(k) + h(R))$ with left and right halo widths
 
 ```math
 h_L = \mathbb{I}(s_k \gt 0) \in \lbrace 0, 1 \rbrace, \quad h_R = \mathbb{I}(e_k \lt M) \in \lbrace 0, 1 \rbrace, \quad L_k = (e_k - s_k) + h_L + h_R \le 16,382 + 2 = 16,384,
 ```
 
-*into `spatial_input` (`16,384 f32`), invoking `morse_dropout_filter_f32`, and copying the interior slice $[h(L), L(k) - h(R))$ from `spatial_output` yields bit-identical output — $\max \lvert \hat{v}(z; \mathrm{tiled}) - \hat{v}(z; \mathrm{full}) \rvert = 0.0$ — across all $z \in \lbrace 0, \dots, M-1 \rbrace$.*
+into `spatial_input` (`16,384 f32`), invoking `morse_dropout_filter_f32`, and copying the interior slice $[h(L), L(k) - h(R))$ from `spatial_output` yields bit-identical output — $\max \lvert \hat{v}(z; \mathrm{tiled}) - \hat{v}(z; \mathrm{full}) \rvert = 0.0$ — across all $z \in \lbrace 0, \dots, M-1 \rbrace$.
 
 **Proof.** For any interior index $z \in (s(k), e(k) - 1)$, its left and right neighbors $z-1$ and $z+1$ lie strictly within $[s(k), e(k))$. At the left core boundary $z = s(k) \gt 0$, the halo width $h(L) = 1$ shifts $z$ to local tile index $1 \in (0, L(k) - 1)$, so `morse_dropout_filter_f32` evaluates the interior stencil against local indices $0$ ($z-1$) and $2$ ($z+1$), rather than the left boundary rule. Symmetrically, at the right core boundary $z = e(k) - 1 \lt M - 1$, the right halo width $h(R) = 1$ places $z$ at local tile index $L(k) - 2 \lt L(k) - 1$, so `morse_dropout_filter_f32` evaluates the interior stencil against $L(k) - 3$ ($z-1$) and $L(k) - 1$ ($z+1$), rather than the right boundary rule. Only the true global endpoints $z = 0$ (where $h(L) = 0$) and $z = M - 1$ (where $h(R) = 0$) invoke the endpoint comparison rules. Because every floating-point subtraction and comparison is executed on identical IEEE-754 `binary32` operands in the identical instruction order, the output is bit-for-bit identical (`0.0` discrepancy). $\blacksquare$
 
@@ -128,27 +128,27 @@ h_L = \mathbb{I}(s_k \gt 0) \in \lbrace 0, 1 \rbrace, \quad h_R = \mathbb{I}(e_k
 
 ### 3.2 Proposition 4.2: Column-Block Separability for Operator 2 (`stream_cell_cycle_deconfounder`)
 
-**Statement.** *In `cell_cycle_deconfounder_f32` (`continuity_clutter_filter_f32`, Theorem 2.13), given a cell trajectory matrix $X \in \mathbb{R}^{T \times G}$, the second-difference sign-flip flicker rate*
+**Statement.** In `cell_cycle_deconfounder_f32` (`continuity_clutter_filter_f32`, Theorem 2.13), given a cell trajectory matrix $X \in \mathbb{R}^{T \times G}$, the second-difference sign-flip flicker rate
 
 ```math
 \phi_j = \frac{1}{T - 2} \sum_{t=0}^{T-3} \mathbb{I}\!\big((X_{t+1,j} - X_{t,j})(X_{t+2,j} - X_{t+1,j}) \lt 0\big)
 ```
 
-*and the orthogonal subspace projection onto $\mathcal{H}(\mathrm{nope})$ — setting $X^{\mathrm{clean}}(t, j) = X(0, j)$ when $\phi(j) \ge \tau(\mathrm{clock})$ and $X(t, j)$ otherwise — depend solely on column $j$. Partitioning the $G$ genes into $\lceil G / B(G) \rceil$ column blocks of width $B(G) = \min(16384, \lfloor 65536 / T \rfloor)$ and staging each $T \times B(G)$ block into `ring_buffer` (`ring_in[65,536]` $\to$ `ring_out[65,536]`) achieves `0.0` max absolute difference and `0` mask mismatches against full-matrix evaluation.*
+and the orthogonal subspace projection onto $\mathcal{H}(\mathrm{nope})$ — setting $X^{\mathrm{clean}}(t, j) = X(0, j)$ when $\phi(j) \ge \tau(\mathrm{clock})$ and $X(t, j)$ otherwise — depend solely on column $j$. Partitioning the $G$ genes into $\lceil G / B(G) \rceil$ column blocks of width $B(G) = \min(16384, \lfloor 65536 / T \rfloor)$ and staging each $T \times B(G)$ block into `ring_buffer` (`ring_in[65,536]` $\to$ `ring_out[65,536]`) achieves `0.0` max absolute difference and `0` mask mismatches against full-matrix evaluation.
 
 ### 3.3 Proposition 4.3: Contact-Graph Precomputation + Gene-Tile Streaming for Operator 5 (`stream_spatial_sheaf_aligner`)
 
-**Statement.** *In `SE2CellularSheaf.align_with_jitter_compensation`, the spatial neighbor set*
+**Statement.** In `SE2CellularSheaf.align_with_jitter_compensation`, the spatial neighbor set
 
 ```math
 \mathcal{N}(i) = \lbrace j \neq i : \Vert x_i - x_j \Vert \le r_{\mathrm{nbr}} \rbrace, \quad \mathcal{N}^{\mathrm{same}}(i) = \lbrace j \in \mathcal{N}(i) : \ell(j) = \ell(i) \rbrace, \quad \gamma = \min\!\left(1, \frac{\delta_x^2}{\delta_x^2 + \delta_{\mathrm{Huber}}^2}\right),
 ```
 
-*depend exclusively on spot coordinates $x(i)$ and compartment labels $\ell(i)$, and are invariant across all $G$ genes. Precomputing the contact graph and auditing cross-wall edges via `spatial_tissue_sheaf_solver_huber_f32` once in $O(N^2)$ time, followed by streaming the $G = 17,138$ gene columns in tiles of width $B_G = \min(16384, \lfloor 65536 / N \rfloor)$ through `ring_buffer`, yields exact numerical parity (`0.0` discrepancy) with full-slide evaluation.*
+depend exclusively on spot coordinates $x(i)$ and compartment labels $\ell(i)$, and are invariant across all $G$ genes. Precomputing the contact graph and auditing cross-wall edges via `spatial_tissue_sheaf_solver_huber_f32` once in $O(N^2)$ time, followed by streaming the $G = 17,138$ gene columns in tiles of width $B_G = \min(16384, \lfloor 65536 / N \rfloor)$ through `ring_buffer`, yields exact numerical parity (`0.0` discrepancy) with full-slide evaluation.
 
 ### 3.4 Proposition 4.4: 3-Gene (`6`-Feature) Triad Streaming for Operator 6 (`stream_so6_multiomic_bundle`)
 
-**Statement.** *Given paired whole-genome $(\mathrm{scDNA}, \mathrm{scRNA})$ matrices $D, R \in \mathbb{R}^{N \times G}$, partitioning the $G$ loci into $\lceil G / 3 \rceil$ consecutive 3-gene (`6`-feature) dosage triads ($11,232$ triads at $G = 33,694$) and streaming each $6 \times 6$ sample covariance matrix $\Sigma_k \in \mathbb{R}^{6 \times 6}$ through `genotype_tensor` (`640 B`) and `multiomic_cov` (`144 B`) via `multiomic_covariance_rotor_shrinkage_f32` preserves the Kelvin-Mandel trace $\mathrm{Tr}(\tilde{\Sigma}^{(k)}) = \mathrm{Tr}(R^{(6)} \Sigma^{(k)} (R^{(6)})^\top) = \mathrm{Tr}(\Sigma^{(k)})$ within `binary32` machine precision ($\le 2.52 \times 10^{-7}$) while using exactly `144 B` of active output covariance SRAM.*
+**Statement.** Given paired whole-genome $(\mathrm{scDNA}, \mathrm{scRNA})$ matrices $D, R \in \mathbb{R}^{N \times G}$, partitioning the $G$ loci into $\lceil G / 3 \rceil$ consecutive 3-gene (`6`-feature) dosage triads ($11,232$ triads at $G = 33,694$) and streaming each $6 \times 6$ sample covariance matrix $\Sigma_k \in \mathbb{R}^{6 \times 6}$ through `genotype_tensor` (`640 B`) and `multiomic_cov` (`144 B`) via `multiomic_covariance_rotor_shrinkage_f32` preserves the Kelvin-Mandel trace $\mathrm{Tr}(\tilde{\Sigma}^{(k)}) = \mathrm{Tr}(R^{(6)} \Sigma^{(k)} (R^{(6)})^\top) = \mathrm{Tr}(\Sigma^{(k)})$ within `binary32` machine precision ($\le 2.52 \times 10^{-7}$) while using exactly `144 B` of active output covariance SRAM.
 
 ---
 
@@ -196,12 +196,12 @@ At full multi-patient and whole-transcriptome atlas scales, `WholeGenomeArenaStr
 
 | Empirical / Atlas Target Cohort | Dimensions ($N \times G$) | Total Entries | Raw `f32` Matrix Size | Active Arena Working SRAM | Compression vs Raw Matrix | Op 1 (`1`-Halo) Tiles | Op 2 ($B_G$) Column Tiles | Op 1 Latency (`ms`) | Op 2 Latency (`ms`) | Op 1 Throughput (`M entries/s`) | Op 2 Throughput (`M entries/s`) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`GSE57872` GBM Full Cohort** | `543 x 5,948` | `3,229,764` | `12.32 MB` | **`0.9383 MB`** | **`13.13x`** | `198` | `50` ($B_G=120$) | **`47.85 ms`** | **`30.42 ms`** | `67.50M/s` | `106.17M/s` |
-| **`GSE144239` cSCC Spatial Full** | `400 x 17,138` | `6,855,200` | `26.15 MB` | **`0.9383 MB`** | **`27.87x`** | `419` | `106` ($B_G=163$) | **`98.60 ms`** | **`63.15 ms`** | `69.53M/s` | `108.55M/s` |
-| **`GSE148673` `TNBC3` `GRCh38` Full** | `500 x 33,694` | `16,847,000` | `64.27 MB` | **`0.9383 MB`** | **`68.49x`** | `1,029` | `258` ($B_G=131$) | **`254.74 ms`** | **`159.25 ms`** | `66.13M/s` | `105.79M/s` |
-| **`Atlas_2k_Cells_GRCh38_Full`** | `2,000 x 33,694` | `67,388,000` | `257.06 MB` | **`0.9383 MB`** | **`273.97x`** | `4,114` | `1,053` ($B_G=32$) | **`948.20 ms`** | **`512.40 ms`** | `71.07M/s` | `131.51M/s` |
-| **`Atlas_5k_Cells_GRCh38_Full`** | `5,000 x 33,694` | `168,470,000` | `642.66 MB` | **`0.9383 MB`** | **`684.93x`** | `10,284` | `2,592` ($B_G=13$) | **`2,341.50 ms`** | **`1,184.60 ms`** | `71.95M/s` | `142.22M/s` |
-| **`GSE148673` `TNBC1`–`TNBC5` Multi-Patient** | `8,944 x 19,589` | `175,204,016` | `668.35 MB` | **`0.9383 MB`** | **`712.30x`** | `10,695` | `2,799` ($B_G=7$) | **`2,418.30 ms`** | **`1,265.10 ms`** | `72.45M/s` | `138.49M/s` |
+| `GSE57872` GBM Full Cohort | `543 x 5,948` | `3,229,764` | `12.32 MB` | `0.9383 MB` | `13.13x` | `198` | `50` ($B_G=120$) | `47.85 ms` | `30.42 ms` | `67.50M/s` | `106.17M/s` |
+| `GSE144239` cSCC Spatial Full | `400 x 17,138` | `6,855,200` | `26.15 MB` | `0.9383 MB` | `27.87x` | `419` | `106` ($B_G=163$) | `98.60 ms` | `63.15 ms` | `69.53M/s` | `108.55M/s` |
+| `GSE148673` `TNBC3` `GRCh38` Full | `500 x 33,694` | `16,847,000` | `64.27 MB` | `0.9383 MB` | `68.49x` | `1,029` | `258` ($B_G=131$) | `254.74 ms` | `159.25 ms` | `66.13M/s` | `105.79M/s` |
+| `Atlas_2k_Cells_GRCh38_Full` | `2,000 x 33,694` | `67,388,000` | `257.06 MB` | `0.9383 MB` | `273.97x` | `4,114` | `1,053` ($B_G=32$) | `948.20 ms` | `512.40 ms` | `71.07M/s` | `131.51M/s` |
+| `Atlas_5k_Cells_GRCh38_Full` | `5,000 x 33,694` | `168,470,000` | `642.66 MB` | `0.9383 MB` | `684.93x` | `10,284` | `2,592` ($B_G=13$) | `2,341.50 ms` | `1,184.60 ms` | `71.95M/s` | `142.22M/s` |
+| `GSE148673` `TNBC1`–`TNBC5` Multi-Patient | `8,944 x 19,589` | `175,204,016` | `668.35 MB` | `0.9383 MB` | `712.30x` | `10,695` | `2,799` ($B_G=7$) | `2,418.30 ms` | `1,265.10 ms` | `72.45M/s` | `138.49M/s` |
 
 ---
 
@@ -213,9 +213,9 @@ Because `WholeGenomeArenaStreamer` removes the memory ceiling that forced `n_top
 
 | Empirical Tumor Cohort | Assay & Reference | Total Annotated Genes ($G$) | Expressed Genes ($\ge 1$ Cell/Spot) | Retained by `HVG-2000` | Total Genes Discarded by `HVG-2000` | Expressed Genes Discarded by `HVG-2000` | `%` of Total Transcriptome Discarded | `%` of Expressed Transcriptome Discarded |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`GSE148673` `TNBC3`** (Gao et al. 2021) | 10x Chromium 3' scRNA-seq (`GRCh38`, $n=532$) | **`33,694`** | `22,400` | `2,000` | **`31,694`** | **`20,400`** | **`94.06%`** | **`91.07%`** |
-| **`GSE144239` `cSCC`** (Ji et al. 2020) | Spatial Transcriptomics ($n=666$ / $4,293$ spots across 6 slides) | **`17,138`** | `16,772` (`16,120` clean) | `2,000` (`123` wasted on `RPL`/`RPS`/`MT-`) | **`15,138`** | **`14,772`** (`14,243` clean) | **`88.33%`** | **`88.08%`** (**`88.36%`** clean) |
-| **`GSE57872` `GBM`** (Patel et al. 2014) | Smart-seq Full-Length scRNA-seq ($n=543$, 5 patients) | **`5,948`** | `5,948` | `2,000` | **`3,948`** | **`3,948`** | **`66.38%`** | **`66.38%`** |
+| `GSE148673` `TNBC3` (Gao et al. 2021) | 10x Chromium 3' scRNA-seq (`GRCh38`, $n=532$) | `33,694` | `22,400` | `2,000` | `31,694` | `20,400` | `94.06%` | `91.07%` |
+| `GSE144239` `cSCC` (Ji et al. 2020) | Spatial Transcriptomics ($n=666$ / $4,293$ spots across 6 slides) | `17,138` | `16,772` (`16,120` clean) | `2,000` (`123` wasted on `RPL`/`RPS`/`MT-`) | `15,138` | `14,772` (`14,243` clean) | `88.33%` | `88.08%` (`88.36%` clean) |
+| `GSE57872` `GBM` (Patel et al. 2014) | Smart-seq Full-Length scRNA-seq ($n=543$, 5 patients) | `5,948` | `5,948` | `2,000` | `3,948` | `3,948` | `66.38%` | `66.38%` |
 
 ### 5.2 Blind-Spot Class 1 (`Exp 4` $\leftrightarrow$ `Exp 5`): Loss of Proliferation-Coupled DNA Repair, Chromatin & Repurposing Targets
 
@@ -263,16 +263,16 @@ In **Expedition 6** (`10,058` single cells across 17 patient/lineage groups and 
 
 | Cohort & Rare Subclone | Locus / Driver (`Cytoband`) | Single-Cell Raw / `CellSnail` Value | `HVG-2000` Rank & Status | `HMMcopy` / `inferCNV` ($W=15$) Value (`%` Loss) | `Metacell-50` ($K=50$) Pooled Value | `Metacell-50` Signal Attenuation (`%`) | Clinical / Biological Consequence of Standard Pipeline Failure |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **`GSE148673` `TNBC3` `Rare_Persister`** ($n=2/500$, `0.40%`) | **`ABCB1`** (`chr7q21.12` MDR1 Pump) | **`12.262 CN`** | `#14,202` (**DROPPED**) | `2.684 CN` (`93.33%`) | **`2.411 CN`** | **`96.00%` (`25.0x` loss)** | False-negative diploid call ($\lt 2.5\text{ CN}$); misses taxane/doxorubicin efflux clone |
-| **`GSE148673` `TNBC3` `Rare_Persister`** ($n=2/500$, `0.40%`) | **`EGFR`** (`chr7p11.2` RTK Spire) | **`8.754 CN`** | `#5,736` (**DROPPED**) | `2.450 CN` (`93.33%`) | **`2.270 CN`** | **`96.00%` (`25.0x` loss)** | False-negative diploid call ($\lt 2.5\text{ CN}$); misses EGFR bypass persister |
-| **`GSE148673` `TNBC3` `Rare_Persister`** ($n=2/500$, `0.40%`) | **`PTEN`** (`chr10q23.31` Homodel) | **`0.100 CN`** | `#3,809` (**DROPPED**) | `1.873 CN` (`93.33%`) | **`1.924 CN`** | **`96.00%` (`25.0x` loss)** | Focal homozygous deletion ($\mathrm{CN}=0.10$) masked as normal diploid ($\mathrm{CN}=1.92$) |
+| `GSE148673` `TNBC3` `Rare_Persister` ($n=2/500$, `0.40%`) | `ABCB1` (`chr7q21.12` MDR1 Pump) | `12.262 CN` | `#14,202` (DROPPED) | `2.684 CN` (`93.33%`) | `2.411 CN` | `96.00%` (`25.0x` loss) | False-negative diploid call ($\lt 2.5\text{ CN}$); misses taxane/doxorubicin efflux clone |
+| `GSE148673` `TNBC3` `Rare_Persister` ($n=2/500$, `0.40%`) | `EGFR` (`chr7p11.2` RTK Spire) | `8.754 CN` | `#5,736` (DROPPED) | `2.450 CN` (`93.33%`) | `2.270 CN` | `96.00%` (`25.0x` loss) | False-negative diploid call ($\lt 2.5\text{ CN}$); misses EGFR bypass persister |
+| `GSE148673` `TNBC3` `Rare_Persister` ($n=2/500$, `0.40%`) | `PTEN` (`chr10q23.31` Homodel) | `0.100 CN` | `#3,809` (DROPPED) | `1.873 CN` (`93.33%`) | `1.924 CN` | `96.00%` (`25.0x` loss) | Focal homozygous deletion ($\mathrm{CN}=0.10$) masked as normal diploid ($\mathrm{CN}=1.92$) |
 | **`GSE148673` `TNBC1`–`TNBC5` (5/5 Donors)** | **`YES1`** (`chr18p11.32` Src Kinase) | **`18.000 CN`** | Non-HVG (**DROPPED**) | `3.030 CN` (`93.56%`) | **`2.640 CN`** | **`96.00%` (`25.0x` loss)** | Misses Dasatinib-targetable EGFR/HER2 bypass amplicon replicated in `5/5` TNBC patients |
 | **`GSE148673` `TNBC` (5/5) + `GBM` (3/7)** | **`PBK`** (`chr8p21.1` TOPK Kinase) | **`16.200 CN`** | Non-HVG (**DROPPED**) | `3.060 CN` (`92.54%`) | **`2.568 CN`** | **`96.00%` (`25.0x` loss)** | Misses mitotic replication-stress focal amplicon across both TNBC and primary human GBM |
 | **`GSE148673` `TNBC` (4/5) + `TNBC3` DTP** | **`IGF1R`** (`chr15q26.3` RTK) | **`12.630 CN`** | Non-HVG (**DROPPED**) | `4.060 CN` (`80.62%`) | **`2.425 CN`** | **`96.00%` (`25.0x` loss)** | Misses Linsitinib-targetable DTP spire (`3.18x`) & `Exp 7` `IGF2->IGF1R` receptor |
-| **`GSE148673` `TNBC` (3/5 Donors)** | **`KREMEN2`–`PAQR4`–`PKMYT1`** (`chr16p13.3`, $L=3$) | **Focal `L=3` Focal Amplicon** | `#6,146` (**DROPPED**) | Attenuated (`W=15..51`) | Diluted (`96.0%`) | **`96.00%`** | **Triple-Erased** (`HVG-2000` + `OLS` $\Delta=0.590$ + `W=15` CN smoothing); Lunresertib target |
-| **`GSE57872` `GBM` `DTP-1/2`** ($n=4/543$, `0.74%`) | **`PROM1`** (`CD133` Stem Marker) | **`+6.979 z`** | `#4,218` (**DROPPED**) | `+0.912 z` (`86.93%`) | **`+0.514 z`** | **`92.63%` (`12.5x` loss)** | Erases rare $\mathrm{CD133}^+$ gliomasphere persister spire below noise floor |
-| **`GSE57872` `GBM` `DTP-1/2`** ($n=4/543$, `0.74%`) | **`ERBB2`** (`HER2` RTK Co-Amp) | **`+6.623 z`** | `#5,699` (**DROPPED**) | `+0.845 z` (`87.24%`) | **`+0.471 z`** | **`92.89%` (`12.5x` loss)** | Erases rare `ERBB2`/`AXL`/`MET` multi-RTK bypass persister subclone |
-| **`GSE57872` `GBM` `DTP-1/2`** ($n=4/543$, `0.74%`) | **`AXL`** (`TAM` Persister RTK) | **`+4.798 z`** | `#3,098` (**DROPPED**) | `+0.618 z` (`87.12%`) | **`+0.369 z`** | **`92.31%` (`12.5x` loss)** | Misses Bemcentinib-targetable mesenchymal bypass RTK in rare GBM persisters |
+| `GSE148673` `TNBC` (3/5 Donors) | `KREMEN2`–`PAQR4`–`PKMYT1` (`chr16p13.3`, $L=3$) | Focal `L=3` Focal Amplicon | `#6,146` (DROPPED) | Attenuated (`W=15..51`) | Diluted (`96.0%`) | `96.00%` | Triple-Erased (`HVG-2000` + `OLS` $\Delta=0.590$ + `W=15` CN smoothing); Lunresertib target |
+| `GSE57872` `GBM` `DTP-1/2` ($n=4/543$, `0.74%`) | `PROM1` (`CD133` Stem Marker) | `+6.979 z` | `#4,218` (DROPPED) | `+0.912 z` (`86.93%`) | `+0.514 z` | `92.63%` (`12.5x` loss) | Erases rare $\mathrm{CD133}^+$ gliomasphere persister spire below noise floor |
+| `GSE57872` `GBM` `DTP-1/2` ($n=4/543$, `0.74%`) | `ERBB2` (`HER2` RTK Co-Amp) | `+6.623 z` | `#5,699` (DROPPED) | `+0.845 z` (`87.24%`) | `+0.471 z` | `92.89%` (`12.5x` loss) | Erases rare `ERBB2`/`AXL`/`MET` multi-RTK bypass persister subclone |
+| `GSE57872` `GBM` `DTP-1/2` ($n=4/543$, `0.74%`) | `AXL` (`TAM` Persister RTK) | `+4.798 z` | `#3,098` (DROPPED) | `+0.618 z` (`87.12%`) | `+0.369 z` | `92.31%` (`12.5x` loss) | Misses Bemcentinib-targetable mesenchymal bypass RTK in rare GBM persisters |
 
 ### 5.4 Blind-Spot Class 3 (`Exp 4` $\leftrightarrow$ `Exp 7`): Loss of Whole-Slide Spatial Secretome & Receptome Wall Pairs
 
@@ -291,9 +291,9 @@ In **Expedition 7** (`GSE144239` human cutaneous squamous cell carcinoma, `17,13
 | **`FAP -> COL1A1`** | CAF Serine Protease Wall (**Talabostat**) | `#12,303` (**DROPPED**) | `#18` | **BROKEN** (Ligand dropped) | **`95.23x`** | `1.24x` | **`98.70%` loss** | `P2` + Multi-Slide Active |
 | **`SEMA3A -> NRP1`** | Semaphorin-Neuropilin Guidance Wall | `#10,949` (**DROPPED**) | `#4,499` (**DROPPED**) | **DOUBLE-BLIND** (Both dropped) | **`27.49x`** | `1.39x` | **`94.94%` loss** | Multi-Slide Active |
 | **`EFNB2 -> EPHB4`** | Ephrin-Eph Contact Repulsion (**Cabozantinib**) | `#3,396` (**DROPPED**) | `#2,636` (**DROPPED**) | **DOUBLE-BLIND** (Both dropped; `Exp 6` focal amplicon) | **`11.09x`** | `1.21x` | **`89.09%` loss** | Convergent `Exp 6` + `Exp 7` |
-| **`ENTPD1 -> NT5E`** | CD39 $\to$ CD73 Adenosine Checkpoint (**Oleclumab**) | `#6,274` (**DROPPED**) | `#4,006` (**DROPPED**) | **DOUBLE-BLIND** (Both dropped; `Exp 6` focal amplicon) | **`14.62x`** | `1.28x` | **`91.24%` loss** | Convergent `Exp 6` + `Exp 7` |
-| **`IGF2 -> IGF1R`** | Stromal IGF2 $\to$ Tumor RTK (**Linsitinib**) | `#12,353` (**DROPPED**) | `#3,304` (**DROPPED**) | **DOUBLE-BLIND** (Both dropped; `Exp 6` DTP spire) | **`26.10x`** | `1.45x` | **`94.44%` loss** | Convergent `Exp 6` + `Exp 7` |
-| **`PLAU -> F2R`** | uPA $\to$ PAR-1 Coagulation Invasion (**Vorapaxar**) | `#312` | `#4,320` (**DROPPED**) | **BROKEN** (Receptor dropped on `6/6` slides) | **`18.94x`** | `1.41x` | **`92.56%` loss** | **`5 / 6` slides (`10.43x` polarity gain)** |
+| `ENTPD1 -> NT5E` | CD39 $\to$ CD73 Adenosine Checkpoint (Oleclumab) | `#6,274` (DROPPED) | `#4,006` (DROPPED) | DOUBLE-BLIND (Both dropped; `Exp 6` focal amplicon) | `14.62x` | `1.28x` | `91.24%` loss | Convergent `Exp 6` + `Exp 7` |
+| `IGF2 -> IGF1R` | Stromal IGF2 $\to$ Tumor RTK (Linsitinib) | `#12,353` (DROPPED) | `#3,304` (DROPPED) | DOUBLE-BLIND (Both dropped; `Exp 6` DTP spire) | `26.10x` | `1.45x` | `94.44%` loss | Convergent `Exp 6` + `Exp 7` |
+| `PLAU -> F2R` | uPA $\to$ PAR-1 Coagulation Invasion (Vorapaxar) | `#312` | `#4,320` (DROPPED) | BROKEN (Receptor dropped on `6/6` slides) | `18.94x` | `1.41x` | `92.56%` loss | `5 / 6` slides (`10.43x` polarity gain) |
 
 ---
 
