@@ -979,3 +979,87 @@ fn ffi_defensive_null_alignment_bounds_overlap_and_nan_guards() {
         );
     }
 }
+
+// ============================================================================
+// Deterministic Regressions for Theorem 2.21 Single-ULP Sqrt Buckets
+// ============================================================================
+
+#[test]
+fn thm2_21_cayley_ramachandran_single_ulp_bucket_regressions() {
+    // Exact CI counterexample (Ubuntu run 47437991805) + local stress counterexample,
+    // both falling in Case B (R in [sqrt(2)*2^e, 2^{e+1})) where R*R is the unique f32
+    // preimage of R under sqrt_f32 and dominant-component ±1 ULP steps jump over it.
+    let cases: &[(u64, usize, [f32; 3])] = &[
+        (6702930503859356178, 8, [4.4069715, -4.4128757, 1.4102799]),
+        (18067794167365397943, 16, [3.7938452, -0.16280106, 4.269078]),
+        (5590845879741713223, 16, [1.5006068, 2.8513196, -1.7755193]),
+    ];
+
+    for &(seed, k_steps, coords_in) in cases {
+        let u_seq = fill_tensor_f32(seed, 1.0, k_steps * 3);
+        let alpha_seq = fill_tensor_f32(seed.wrapping_add(1), 0.3, k_steps);
+        let mut coords_out = [0.0f32; 3];
+        let mut rot_out = [0.0f32; 9];
+
+        unsafe {
+            ramachandran_cayley_integrator_f32(
+                coords_in.as_ptr(),
+                u_seq.as_ptr(),
+                core::ptr::null(),
+                alpha_seq.as_ptr(),
+                coords_out.as_mut_ptr(),
+                1,
+                k_steps,
+                rot_out.as_mut_ptr(),
+            );
+        }
+
+        let norm_in = sqrt_f32(
+            coords_in[0] * coords_in[0]
+                + coords_in[1] * coords_in[1]
+                + coords_in[2] * coords_in[2],
+        );
+        let norm_out = sqrt_f32(
+            coords_out[0] * coords_out[0]
+                + coords_out[1] * coords_out[1]
+                + coords_out[2] * coords_out[2],
+        );
+        assert_eq!(
+            norm_out, norm_in,
+            "non-zero ULP bond-length drift for seed={seed} k_steps={k_steps}: out={coords_out:?}"
+        );
+
+        // Verify directional accuracy against unpolished R * coords_in
+        let expected = [
+            rot_out[0] * coords_in[0] + rot_out[1] * coords_in[1] + rot_out[2] * coords_in[2],
+            rot_out[3] * coords_in[0] + rot_out[4] * coords_in[1] + rot_out[5] * coords_in[2],
+            rot_out[6] * coords_in[0] + rot_out[7] * coords_in[1] + rot_out[8] * coords_in[2],
+        ];
+        let diff_sq = ((coords_out[0] - expected[0]) as f64).powi(2)
+            + ((coords_out[1] - expected[1]) as f64).powi(2)
+            + ((coords_out[2] - expected[2]) as f64).powi(2);
+        assert!(
+            diff_sq.sqrt() <= 1.0e-5 * (norm_in as f64),
+            "excessive directional perturbation: {}",
+            diff_sq.sqrt()
+        );
+    }
+
+    // Direct adversarial ulp_polish_vec3 cases (dominant + subdominant, near-axis, axis-aligned)
+    let polish_cases: &[([f32; 3], f32)] = &[
+        ([6.251924, -0.9102635, -0.98418635], 6.3940406),
+        ([-0.49511215, 0.30243477, 5.684029], 5.713562),
+        ([6.3940406, 1.5e-3, 1.5e-3], 6.3940406),
+        ([1.0e-3, 1.0e-3, 5.713562], 5.713562),
+        ([6.3940406, 0.0, 0.0], 6.3940406),
+        ([0.0, -5.713562, 0.0], 5.713562),
+        ([1.0e-6, -2.0e-6, 3.0e-6], 3.7416575e-6),
+        ([1.5e4, -2.5e4, 0.1], 2.915476e4),
+    ];
+    for &(orig, target) in polish_cases {
+        let mut v = orig;
+        safe_core::ulp_polish_vec3(&mut v, target);
+        let got = sqrt_f32(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        assert_eq!(got, target, "ulp_polish_vec3 failed for {orig:?} -> {v:?} (target={target})");
+    }
+}

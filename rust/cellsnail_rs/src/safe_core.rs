@@ -1170,28 +1170,143 @@ fn shift_mag_ulp(x: f32, delta: i32) -> f32 {
     f32::from_bits(sign | new_mag)
 }
 
-/// Pass-2 active-subspace Float32 ULP spherical polish guaranteeing `0.000e+00` norm drift.
+/// Copies the IEEE-754 sign bit of `sign_src` onto the magnitude of `mag`.
 #[inline(always)]
+fn copy_sign_f32(mag: f32, sign_src: f32) -> f32 {
+    let sign = sign_src.to_bits() & 0x8000_0000;
+    f32::from_bits(sign | (mag.to_bits() & 0x7fff_ffff))
+}
+
+/// Computes up to 4 nearest `f32` values to `c` (preserving sign) whose IEEE-754 square `v * v`
+/// has an even LSB (`(v * v).to_bits() & 1 == 0`) in O(1) time.
+///
+/// Used by [`ulp_polish_vec3`] Pass 3 to escape the IEEE-754 round-to-nearest-even half-ULP
+/// parity trap: when `s_goal` has an odd mantissa and `c^2` lies in the octave directly below
+/// `s_goal` with an odd mantissa, `t + c^2` is always an exact half-ULP tie and rounds to even,
+/// making `t + c^2 == s_goal` impossible for every `t` until `c^2` flips to even parity.
+#[inline]
+fn nearest_even_sq_f32(c: f32) -> ([f32; 4], usize) {
+    let mut out = [c; 4];
+    let bits = c.to_bits();
+    let sign = bits & 0x8000_0000;
+    let abits = bits & 0x7fff_ffff;
+    let exp = (abits >> 23) as i32;
+    if !(64..=190).contains(&exp) {
+        return (out, 0);
+    }
+    let c_sq = c * c;
+    if (c_sq.to_bits() & 1) == 0 {
+        return (out, 1);
+    }
+
+    let mant = (abits & 0x7f_ffff) as u64;
+    let sq_exp = ((c_sq.to_bits() >> 23) & 0xff) as i32;
+    let mut n = 0usize;
+    let mut try_mant = |m_try: i64| {
+        if n >= 4 || !(0..=(1i64 << 23)).contains(&m_try) {
+            return;
+        }
+        let cand_bits = if m_try == (1i64 << 23) {
+            sign | (((exp + 1) as u32) << 23)
+        } else {
+            sign | ((exp as u32) << 23) | (m_try as u32)
+        };
+        let cand = f32::from_bits(cand_bits);
+        if ((cand * cand).to_bits() & 1) == 0 {
+            out[n] = cand;
+            n += 1;
+        }
+    };
+
+    if sq_exp == 2 * exp - 127 {
+        let q = (mant * mant + (1u64 << 22)) >> 23;
+        if q == 0 {
+            return (out, 0);
+        }
+        let m_lo = sqrt_f64(((q as f64) - 0.5) * 8_388_608.0) as i64;
+        let m_hi = (sqrt_f64(((q as f64) + 0.5) * 8_388_608.0) as i64) + 1;
+        for m_try in [m_lo, m_lo - 1, m_hi, m_hi + 1] {
+            try_mant(m_try);
+        }
+    } else {
+        let d = (1u64 << 23) - mant;
+        let q = (d * d + (1u64 << 23)) >> 24;
+        if q == 0 {
+            return (out, 0);
+        }
+        let d_lo = sqrt_f64(((q as f64) - 0.5) * 16_777_216.0) as i64;
+        let d_hi = (sqrt_f64(((q as f64) + 0.5) * 16_777_216.0) as i64) + 1;
+        for d_try in [d_lo, d_lo - 1, d_hi, d_hi + 1] {
+            try_mant((1i64 << 23) - d_try);
+        }
+    }
+
+    (out, n)
+}
+
+/// Active-subspace Float32 ULP spherical polish guaranteeing `0.000e+00` norm drift.
+///
+/// 1. Rescales `v` in `f64` to `target_norm` and checks exact `f32` norm equality.
+/// 2. Pass 1 & Pass 2: 1- and 2-coordinate ULP neighborhoods (`±4` / `±2` ULPs) for
+///    minimal directional perturbation when a nearby lattice point hits `target_norm`.
+/// 3. Pass 3: exact analytical active-subspace coordinate solve for `s_goal` values with
+///    `sqrt_f32(s_goal) == target_norm`, solving left-associated `((w0^2 + w1^2) + w2^2) == s_goal`
+///    across dominant-axis shells `d_max in {0, ±1, ±2, ±3, ±4}` and picking the exact-norm
+///    candidate closest in `f64` Euclidean distance to the scaled reference vector.
+#[inline]
 pub fn ulp_polish_vec3(v: &mut [f32; 3], target_norm: f32) {
     if target_norm <= 0.0 || !target_norm.is_finite() {
         *v = [0.0; 3];
         return;
     }
-    let norm_cur = sqrt_f32(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-    if norm_cur == 0.0 || !norm_cur.is_finite() {
+    let norm_cur_f64 = sqrt_f64(
+        (v[0] as f64) * (v[0] as f64)
+            + (v[1] as f64) * (v[1] as f64)
+            + (v[2] as f64) * (v[2] as f64),
+    );
+    if norm_cur_f64 == 0.0 || !norm_cur_f64.is_finite() {
         return;
     }
-    let scale = (target_norm as f64) / (norm_cur as f64);
-    v[0] = (v[0] as f64 * scale) as f32;
-    v[1] = (v[1] as f64 * scale) as f32;
-    v[2] = (v[2] as f64 * scale) as f32;
+    let scale = (target_norm as f64) / norm_cur_f64;
+    let v_ref = [
+        (v[0] as f64) * scale,
+        (v[1] as f64) * scale,
+        (v[2] as f64) * scale,
+    ];
+    v[0] = v_ref[0] as f32;
+    v[1] = v_ref[1] as f32;
+    v[2] = v_ref[2] as f32;
 
     let eval_norm = |w: &[f32; 3]| sqrt_f32(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
+    let dist_sq_ref = |w: &[f32; 3]| -> f64 {
+        let d0 = (w[0] as f64) - v_ref[0];
+        let d1 = (w[1] as f64) - v_ref[1];
+        let d2 = (w[2] as f64) - v_ref[2];
+        d0 * d0 + d1 * d1 + d2 * d2
+    };
+
     let mut best = *v;
     let mut best_err = abs_f32(eval_norm(&best) - target_norm);
     if best_err == 0.0 {
         return;
     }
+    let mut best_dist = dist_sq_ref(&best);
+
+    let consider =
+        |cand: [f32; 3], best: &mut [f32; 3], best_err: &mut f32, best_dist: &mut f64| {
+            let err = abs_f32(eval_norm(&cand) - target_norm);
+            if err < *best_err {
+                *best_err = err;
+                *best = cand;
+                *best_dist = dist_sq_ref(&cand);
+            } else if err == *best_err {
+                let d = dist_sq_ref(&cand);
+                if d < *best_dist {
+                    *best = cand;
+                    *best_dist = d;
+                }
+            }
+        };
 
     // Pass 1: 1-coordinate ULP search across non-zero components (sign-magnitude exact)
     for k in 0..3 {
@@ -1204,16 +1319,12 @@ pub fn ulp_polish_vec3(v: &mut [f32; 3], target_norm: f32) {
             }
             let mut cand = *v;
             cand[k] = shift_mag_ulp(v[k], step);
-            let err = abs_f32(eval_norm(&cand) - target_norm);
-            if err < best_err {
-                best_err = err;
-                best = cand;
-                if best_err == 0.0 {
-                    *v = best;
-                    return;
-                }
-            }
+            consider(cand, &mut best, &mut best_err, &mut best_dist);
         }
+    }
+    if best_err == 0.0 {
+        *v = best;
+        return;
     }
 
     // Pass 2: 2-coordinate ULP search if 1-coordinate search did not hit exact 0.0
@@ -1234,17 +1345,166 @@ pub fn ulp_polish_vec3(v: &mut [f32; 3], target_norm: f32) {
                     let mut cand = *v;
                     cand[k1] = c1;
                     cand[k2] = shift_mag_ulp(v[k2], s2);
-                    let err = abs_f32(eval_norm(&cand) - target_norm);
-                    if err < best_err {
-                        best_err = err;
-                        best = cand;
-                        if best_err == 0.0 {
-                            *v = best;
-                            return;
+                    consider(cand, &mut best, &mut best_err, &mut best_dist);
+                }
+            }
+        }
+    }
+    if best_err == 0.0 {
+        *v = best;
+        return;
+    }
+
+    // Pass 3: Analytical active-subspace coordinate solve for single-ULP sqrt buckets
+    // (e.g. R in [sqrt(2)*2^e, 2^{e+1}), where shifting the dominant component by 1 ULP
+    // jumps over the unique f32 sum-of-squares bucket while subdominant ±4 ULP shifts are
+    // too fine to bridge 1 ULP of R^2).
+    let s_center = target_norm * target_norm;
+    if !s_center.is_finite() || s_center <= 0.0 {
+        *v = best;
+        return;
+    }
+
+    let mut s_goals = [0.0f32; 3];
+    let mut n_goals = 0usize;
+    for ds in [0i32, -1, 1] {
+        let s_cand = shift_mag_ulp(s_center, ds);
+        if s_cand.is_finite() && s_cand > 0.0 && sqrt_f32(s_cand) == target_norm {
+            s_goals[n_goals] = s_cand;
+            n_goals += 1;
+        }
+    }
+
+    let a0 = abs_f32(v[0]);
+    let a1 = abs_f32(v[1]);
+    let a2 = abs_f32(v[2]);
+    let k_max = if a0 >= a1 && a0 >= a2 {
+        0usize
+    } else if a1 >= a2 {
+        1usize
+    } else {
+        2usize
+    };
+
+    let shells: [(i32, i32); 5] = [(0, 0), (-1, 1), (-2, 2), (-3, 3), (-4, 4)];
+    for &(lo, hi) in &shells {
+        let d_list_len = if lo == hi { 1 } else { 2 };
+        let d_list = [lo, hi];
+        for &d_max in &d_list[..d_list_len] {
+            let mut base_vec = *v;
+            if d_max != 0 {
+                base_vec[k_max] = shift_mag_ulp(v[k_max], d_max);
+            }
+
+            for &s_goal in &s_goals[..n_goals] {
+                for k_solve in 0..3 {
+                    if d_max != 0 && k_solve == k_max {
+                        continue;
+                    }
+                    let sign_src = v[k_solve];
+                    if k_solve == 2 {
+                        let base_f32 = base_vec[0] * base_vec[0] + base_vec[1] * base_vec[1];
+                        let rem = (s_goal as f64) - (base_f32 as f64);
+                        if rem >= 0.0 {
+                            let mag = sqrt_f64(rem) as f32;
+                            let signed_mag = copy_sign_f32(mag, sign_src);
+                            for s_adj in -2..=2 {
+                                let mut cand = base_vec;
+                                cand[2] = shift_mag_ulp(signed_mag, s_adj);
+                                consider(cand, &mut best, &mut best_err, &mut best_dist);
+                            }
+                        } else {
+                            let mut cand = base_vec;
+                            cand[2] = copy_sign_f32(0.0, sign_src);
+                            consider(cand, &mut best, &mut best_err, &mut best_dist);
+                        }
+                    } else {
+                        let other = 1 - k_solve;
+                        let mut c2_cands = [base_vec[2]; 5];
+                        let mut n_c2 = 1usize;
+                        let c2_sq0 = base_vec[2] * base_vec[2];
+                        let t_approx0 = ((s_goal as f64) - (c2_sq0 as f64)) as f32;
+                        let has_t0 = [0i32, -1, 1].iter().any(|&dt| {
+                            let t_g = shift_mag_ulp(t_approx0, dt);
+                            t_g.is_finite() && t_g >= 0.0 && t_g + c2_sq0 == s_goal
+                        });
+                        if !has_t0 {
+                            let (even_c2, n_even) = nearest_even_sq_f32(base_vec[2]);
+                            for &ec in &even_c2[..n_even] {
+                                c2_cands[n_c2] = ec;
+                                n_c2 += 1;
+                            }
+                        }
+
+                        for &c2_val in &c2_cands[..n_c2] {
+                            let c2_sq = c2_val * c2_val;
+                            let t_approx = ((s_goal as f64) - (c2_sq as f64)) as f32;
+                            for dt in [0i32, -1, 1] {
+                                let t_goal = shift_mag_ulp(t_approx, dt);
+                                if !t_goal.is_finite() || t_goal < 0.0 || t_goal + c2_sq != s_goal
+                                {
+                                    continue;
+                                }
+                                let mut other_cands = [base_vec[other]; 5];
+                                let mut n_other = 1usize;
+                                let other_sq0 = base_vec[other] * base_vec[other];
+                                let rem0 = (t_goal as f64) - (other_sq0 as f64);
+                                let mut hit_exact_here = false;
+                                if rem0 >= 0.0 {
+                                    let mag = sqrt_f64(rem0) as f32;
+                                    let signed_mag = copy_sign_f32(mag, sign_src);
+                                    for s_adj in -2..=2 {
+                                        let mut cand = base_vec;
+                                        cand[2] = c2_val;
+                                        cand[k_solve] = shift_mag_ulp(signed_mag, s_adj);
+                                        consider(cand, &mut best, &mut best_err, &mut best_dist);
+                                        if best_err == 0.0 {
+                                            hit_exact_here = true;
+                                        }
+                                    }
+                                } else {
+                                    let mut cand = base_vec;
+                                    cand[2] = c2_val;
+                                    cand[k_solve] = copy_sign_f32(0.0, sign_src);
+                                    consider(cand, &mut best, &mut best_err, &mut best_dist);
+                                    if best_err == 0.0 {
+                                        hit_exact_here = true;
+                                    }
+                                }
+                                if !hit_exact_here && (t_goal.to_bits() & 1) == 1 {
+                                    let (even_o, n_eo) = nearest_even_sq_f32(base_vec[other]);
+                                    for &eo in &even_o[..n_eo] {
+                                        other_cands[n_other] = eo;
+                                        n_other += 1;
+                                    }
+                                    for &o_val in &other_cands[1..n_other] {
+                                        let rem = (t_goal as f64) - ((o_val * o_val) as f64);
+                                        if rem >= 0.0 {
+                                            let mag = sqrt_f64(rem) as f32;
+                                            let signed_mag = copy_sign_f32(mag, sign_src);
+                                            for s_adj in -2..=2 {
+                                                let mut cand = base_vec;
+                                                cand[2] = c2_val;
+                                                cand[other] = o_val;
+                                                cand[k_solve] = shift_mag_ulp(signed_mag, s_adj);
+                                                consider(
+                                                    cand,
+                                                    &mut best,
+                                                    &mut best_err,
+                                                    &mut best_dist,
+                                                );
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
+        }
+        if best_err == 0.0 {
+            break;
         }
     }
 
