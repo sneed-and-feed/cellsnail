@@ -854,12 +854,15 @@ fn thm2_11_cellsnail_arena_layout_verified() {
 
 #[test]
 fn ffi_defensive_null_alignment_bounds_overlap_and_nan_guards() {
-    let mut raw = [0u8; 256];
-    let unaligned_f32 = unsafe { raw.as_mut_ptr().add(1) as *mut f32 };
-    let unaligned_u32 = unsafe { raw.as_mut_ptr().add(1) as *mut u32 };
-    let unaligned_u64 = unsafe { raw.as_mut_ptr().add(1) as *mut u64 };
-    let unaligned_iv = unsafe { raw.as_mut_ptr().add(1) as *mut GenomicInterval };
-    let unaligned_arena = unsafe { raw.as_mut_ptr().add(1) as *mut CellSnailArena };
+    #[repr(align(64))]
+    struct AlignedScratch([u8; 256]);
+    let mut raw = AlignedScratch([0u8; 256]);
+    let unaligned_base = unsafe { raw.0.as_mut_ptr().add(1) };
+    let unaligned_f32 = unaligned_base as *mut f32;
+    let unaligned_u32 = unaligned_base as *mut u32;
+    let unaligned_u64 = unaligned_base as *mut u64;
+    let unaligned_iv = unaligned_base as *mut GenomicInterval;
+    let unaligned_arena = unaligned_base as *mut CellSnailArena;
 
     // 1. Arena lifecycle guards
     unsafe {
