@@ -722,45 +722,45 @@ def test_f16_docs_referee_audit_response_purged_of_mhd(docs_dir: Path):
 # ==============================================================================
 
 def test_f17_cargo_toml_version_bumped_to_0_3_0(rust_dir: Path):
-    """Verifies rust/cellsnail_rs/Cargo.toml is synchronized to 0.3.1."""
+    """Verifies rust/cellsnail_rs/Cargo.toml is synchronized to 0.3.2."""
     cargo_toml = rust_dir / "Cargo.toml"
     content = cargo_toml.read_text(encoding="utf-8")
     match = re.search(r'^version\s*=\s*"([^"]+)"', content, re.MULTILINE)
     assert match, "version string not found in Cargo.toml"
-    assert match.group(1) == "0.3.1", f"Cargo.toml version expected 0.3.1, got {match.group(1)}"
+    assert match.group(1) == "0.3.2", f"Cargo.toml version expected 0.3.2, got {match.group(1)}"
 
 
 def test_f17_pyproject_toml_version_is_0_3_0(project_root: Path):
-    """Verifies pyproject.toml version is synchronized to 0.3.1."""
+    """Verifies pyproject.toml version is synchronized to 0.3.2."""
     pyproject = project_root / "pyproject.toml"
     content = pyproject.read_text(encoding="utf-8")
     match = re.search(r'^version\s*=\s*"([^"]+)"', content, re.MULTILINE)
     assert match, "version string not found in pyproject.toml"
-    assert match.group(1) == "0.3.1", f"pyproject.toml version expected 0.3.1, got {match.group(1)}"
+    assert match.group(1) == "0.3.2", f"pyproject.toml version expected 0.3.2, got {match.group(1)}"
 
 
 def test_f17_citation_cff_version_is_0_3_0(project_root: Path):
-    """Verifies CITATION.cff version is synchronized to 0.3.1."""
+    """Verifies CITATION.cff version is synchronized to 0.3.2."""
     cff = project_root / "CITATION.cff"
     content = cff.read_text(encoding="utf-8")
     match = re.search(r'^version:\s*([^\s]+)', content, re.MULTILINE)
     assert match, "version string not found in CITATION.cff"
-    assert match.group(1) == "0.3.1", f"CITATION.cff version expected 0.3.1, got {match.group(1)}"
+    assert match.group(1) == "0.3.2", f"CITATION.cff version expected 0.3.2, got {match.group(1)}"
 
 
 def test_f17_python_init_version_is_0_3_0(project_root: Path):
-    """Verifies cellsnail/__init__.py __version__ is synchronized to 0.3.1."""
+    """Verifies cellsnail/__init__.py __version__ is synchronized to 0.3.2."""
     import cellsnail
-    assert cellsnail.__version__ == "0.3.1", f"cellsnail.__version__ expected 0.3.1, got {cellsnail.__version__}"
+    assert cellsnail.__version__ == "0.3.2", f"cellsnail.__version__ expected 0.3.2, got {cellsnail.__version__}"
 
 
 def test_f17_lakefile_lean_version_is_0_3_0(formalization_dir: Path):
-    """Verifies formalization/lakefile.lean version is synchronized to 0.3.1."""
+    """Verifies formalization/lakefile.lean version is synchronized to 0.3.2."""
     lakefile = formalization_dir / "lakefile.lean"
     content = lakefile.read_text(encoding="utf-8")
     match = re.search(r'version\s*:=\s*v!"([^"]+)"', content)
     assert match, "version string not found in lakefile.lean"
-    assert match.group(1) == "0.3.1", f"lakefile.lean version expected 0.3.1, got {match.group(1)}"
+    assert match.group(1) == "0.3.2", f"lakefile.lean version expected 0.3.2, got {match.group(1)}"
 
 
 # ==============================================================================

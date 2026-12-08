@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cellsnail"
-version = "0.3.1"
+version = "0.3.2"
 description = "Proof-carrying 1D chromosomal CNV and focal amplicon detection engine for single-cell genomics and spatial biology"
 authors = [
     { name = "Noah Cohen" },

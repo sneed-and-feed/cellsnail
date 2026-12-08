@@ -1,15 +1,16 @@
-# CellSnail (`v0.3.0`): 1D Chromosomal CNV and Focal Amplicon Detection Engine
+# CellSnail (`v0.3.2`): 1D Chromosomal CNV and Focal Amplicon Detection Engine
 
 [![CI Matrix](https://github.com/sneed-and-feed/cellsnail/actions/workflows/ci.yml/badge.svg)](https://github.com/sneed-and-feed/cellsnail/actions/workflows/ci.yml)
 [![Preprint](https://img.shields.io/badge/Preprint-docs%2FCELLSNAIL__PREPRINT.md-ff0055.svg?style=flat-square)](docs/CELLSNAIL_PREPRINT.md)
 [![Whole-Genome Atlas](https://img.shields.io/badge/Whole--Genome_Atlas-docs%2FWHOLE__GENOME__DISCOVERY__ATLAS.md-ff6600.svg?style=flat-square)](docs/WHOLE_GENOME_DISCOVERY_ATLAS.md)
 [![Lean 4 Formalization](https://img.shields.io/badge/Lean_4-Verified_Theorems_0_sorry-00f0ff.svg?style=flat-square)](formalization/OcclusionTriad.lean)
 [![Rust no_std](https://img.shields.io/badge/Rust-%23!%5Bno__std%5D_SIMD-b844ff.svg?style=flat-square)](rust/cellsnail_rs)
+[![Tier 1 Verified](https://img.shields.io/badge/Tier_1-Miri_0_UB_%7C_15_PBT_%7C_6%2F6_Mutants-00c853.svg?style=flat-square)](rust/cellsnail_rs/tests/pbt_invariants.rs)
 [![SRAM Footprint](https://img.shields.io/badge/SRAM-1,303.4_KB_%2F_%3C2.0_MB-00ff9d.svg?style=flat-square)](rust/cellsnail_rs/src/lib.rs)
 [![Pytest Suite](https://img.shields.io/badge/Tests-100%25_Passing-00e676.svg?style=flat-square)](tests/)
 [![License: CC0-1.0](https://img.shields.io/badge/License-CC0--1.0_Universal-lightgrey.svg?style=flat-square)](LICENSE)
 
-**`cellsnail`** is a high-performance, mathematically verified engine specifically engineered for **1D chromosomal copy number variation (CNV) and focal amplicon detection** in single-cell sequencing read depth profiles.
+**`cellsnail`** is a high-performance, mathematically verified engine specifically engineered for **1D chromosomal copy number variation (CNV) and focal amplicon detection** in single-cell sequencing read depth profiles, backed by machine-checked Lean 4 proofs (`0 sorry`) and Tier 1 Rust assurance (`#![forbid(unsafe_code)]` safe core, `22` unit + `15` Lean-theorem PBT tests, Miri `0` UB, `6/6` mutation kill rate, and a parallel `rust-miri-and-pbt` CI gate).
 
 By employing discrete Morse-Smale boundary stencils over strictly sorted 1D genomic coordinates (`chr:start-end`), `cellsnail` isolates narrow oncogenic focal amplicons (such as *EGFR*, *CDK4*, and *MYC*) and micro-deletions (*PTEN*, *CDKN2A*) without the attenuation, signal smearing, and boundary leakage characteristic of traditional sliding-window moving averages or isotropic smoothers.
 
@@ -31,7 +32,8 @@ Unlike heuristic smoothers, `cellsnail` is strictly scoped to 1D ordered chromos
 
 `cellsnail` integrates three co-designed layers:
 
-- **Rust `#![no_std]` SIMD Kernel (`rust/cellsnail_rs/`)**:
+- **Rust `#![no_std]` Tier-1 SIMD Kernel (`rust/cellsnail_rs/`)**:
+  - Separated into a `#![forbid(unsafe_code)]` pure safe-Rust operator core (`src/safe_core.rs`), isolated Quad-SIMD leaves (`src/simd.rs`), and thin defensive 34-symbol C-ABI shims (`src/lib.rs`) verified by `22` unit + `15` Lean-theorem PBT tests (`tests/pbt_invariants.rs`), Miri `0` UB, `6/6` (`100%`) mutation audit kill rate, and a parallel `rust-miri-and-pbt` CI job.
   - Memory-safe, zero-allocation static arena (`CellSnailArena`, `1,303,360 B < 2.0 MB` SRAM footprint).
   - Explicit 1D coordinate validation (`validate_genomic_coordinates_c`) and boundary-aware filtering (`morse_gate_1d_f32`, `morse_gate_genomic_f32`).
   - Native AVX2, NEON, WASM32, and scalar execution paths.
@@ -121,8 +123,8 @@ assert result["filtered"][2] == 8.0
 
 ```text
 cellsnail/
-├── .github/workflows/ci.yml              # Multi-OS CI workflow (Linux, macOS, Windows)
-├── CITATION.cff                          # Citation metadata (Noah Cohen, v0.3.0)
+├── .github/workflows/ci.yml              # Multi-OS CI workflow + parallel rust-miri-and-pbt gate
+├── CITATION.cff                          # Citation metadata (Noah Cohen, v0.3.2)
 ├── pyproject.toml                        # Python package configuration and pytest settings
 ├── cellsnail/                            # Python package source
 │   ├── __init__.py                       # Public API exports
@@ -160,12 +162,15 @@ cellsnail/
 │   └── REFEREE_AUDIT_RESPONSE.md         # Technical review response and crossover sweeps
 ├── formalization/                        # Lean 4 theorem formalization
 │   ├── OcclusionTriad.lean               # 1D CNV filtering theorems (0 sorry, 0 custom axioms)
-│   ├── lakefile.lean                     # Lake build configuration (v0.3.0)
+│   ├── lakefile.lean                     # Lake build configuration (v0.3.2)
 │   └── lean-toolchain                    # Lean 4 toolchain specification
-├── rust/cellsnail_rs/                    # Rust #![no_std] SIMD static-arena crate
-│   ├── Cargo.toml                        # Crate manifest (v0.3.0)
-│   ├── include/cellsnail_rs.h            # ANSI C99/C11 header
-│   └── src/lib.rs                        # CellSnailArena, coordinate validator & SIMD kernels
+├── rust/cellsnail_rs/                    # Zero-runtime-dependency Rust #![no_std] SIMD static-arena crate
+│   ├── Cargo.toml                        # Crate manifest (v0.3.2)
+│   ├── include/cellsnail_rs.h            # ANSI C99/C11 header (34 exported C-ABI symbols)
+│   ├── src/lib.rs                        # CellSnailArena (1,303,360 B) & thin defensive 34-symbol C-ABI shell
+│   ├── src/safe_core.rs                  # #![forbid(unsafe_code)] pure safe-Rust operator core
+│   ├── src/simd.rs                       # Isolated Quad-SIMD leaf kernels (AVX2/SSE2/NEON/WASM128)
+│   └── tests/pbt_invariants.rs           # 15 Lean-theorem & C-ABI property tests (Miri 0-UB, 6/6 mutants)
 ├── results/                              # Deterministic benchmark receipts and outputs
 └── tests/                                # Full test suite (Rust, Python pytest, Lean 4, E2E)
 ```
@@ -177,8 +182,12 @@ cellsnail/
 To independently reproduce all verification results across the repository:
 
 ```bash
-# 1. Verify Rust kernel unit tests and clippy compliance
+# 1. Verify Rust kernel unit + PBT tests (22 lib + 15 PBT), Miri 0-UB, WASM32 & clippy compliance
 cargo test --manifest-path rust/cellsnail_rs/Cargo.toml --release
+cargo +nightly miri test --manifest-path rust/cellsnail_rs/Cargo.toml --lib
+cargo +nightly miri test --manifest-path rust/cellsnail_rs/Cargo.toml --test pbt_invariants
+cargo build --manifest-path rust/cellsnail_rs/Cargo.toml --no-default-features --release
+cargo check --manifest-path rust/cellsnail_rs/Cargo.toml --target wasm32-unknown-unknown --no-default-features
 cargo clippy --manifest-path rust/cellsnail_rs/Cargo.toml --all-targets -- -D warnings
 
 # 2. Verify Lean 4 mathematical formalization (0 sorry, 0 custom axioms)
@@ -200,7 +209,7 @@ python -m pytest tests/e2e/test_domain_hygiene.py tests/e2e/test_tier1_features.
   author       = {Cohen, Noah},
   title        = {CellSnail: 1D Chromosomal CNV and Focal Amplicon Detection Engine},
   year         = {2026},
-  version      = {0.3.0},
+  version      = {0.3.2},
   url          = {https://github.com/sneed-and-feed/cellsnail}
 }
 ```
