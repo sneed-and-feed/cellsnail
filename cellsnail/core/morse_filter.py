@@ -332,6 +332,7 @@ def morse_cnv_filter(
     w_min_plateau: int = 10,
     max_window: int = 15,
     edges: Optional[List[int]] = None,
+    chrom_ids: Optional[Union[np.ndarray, List[int]]] = None,
 ) -> Dict[str, Any]:
     """
     Boundary-Pinned Multi-Scale Plateau CNV Filter (v0.2.0).
@@ -342,21 +343,72 @@ def morse_cnv_filter(
       - On broad amplicons / plateaus (W_bins >= 10): applies interior moving
         average smoothing pinned at step boundaries, reducing interior noise
         variance by up to 15x (RMSE <= 0.300) without boundary smearing.
+      - When ``chrom_ids`` is provided, chromosome transitions are injected as
+        hard segment boundaries (and the base 3-point Morse pass runs independently
+        per chromosome) so plateaus and focal gates never bleed across chromosomes.
     """
     arr = np.asarray(profile, dtype=np.float32).ravel()
     n = len(arr)
     if n == 0:
         return {"filtered": arr, "focal_innovations": np.zeros(0, dtype=bool)}
 
-    # 1. Base 3-point Morse filtering
-    base_res = morse_dropout_filter(arr, tau_mad=tau_mad, mode="canonical")
-    morse_filtered = base_res["filtered"]
-    confirmed = base_res["confirmed_innovations"]
+    chrom_boundaries: List[int] = []
+    if chrom_ids is not None:
+        c_arr = np.asarray(chrom_ids, dtype=np.uint32).ravel()
+        if c_arr.size != n:
+            raise ValueError(
+                f"chrom_ids length ({c_arr.size}) must match profile length ({n})"
+            )
+        if n > 1 and np.any(c_arr[1:] < c_arr[:-1]):
+            raise ValueError(
+                "chrom_ids must be non-decreasing (sorted by chromosome)"
+            )
+        chrom_boundaries = [
+            int(idx) for idx in (np.flatnonzero(c_arr[1:] != c_arr[:-1]) + 1)
+        ]
+
+    # 1. Base 3-point Morse filtering (isolated per chromosome when chrom_ids given)
+    if chrom_boundaries:
+        morse_filtered = np.zeros(n, dtype=np.float32)
+        confirmed = np.zeros(n, dtype=bool)
+        seg_cuts = [0] + chrom_boundaries + [n]
+        for k in range(len(seg_cuts) - 1):
+            a, b = seg_cuts[k], seg_cuts[k + 1]
+            sub_res = morse_dropout_filter(arr[a:b], tau_mad=tau_mad, mode="canonical")
+            morse_filtered[a:b] = sub_res["filtered"]
+            confirmed[a:b] = sub_res["confirmed_innovations"]
+    else:
+        base_res = morse_dropout_filter(arr, tau_mad=tau_mad, mode="canonical")
+        morse_filtered = base_res["filtered"]
+        confirmed = base_res["confirmed_innovations"]
 
     # 2. Diagnostic segment width estimation
     if edges is None:
-        widths, seg_ids, edges = estimate_segment_widths(arr, tau_step=tau_step)
+        if chrom_boundaries:
+            # Estimate segments independently inside each chromosome so tau_step
+            # and changepoints never bleed across chromosomes.
+            edge_set = {0, n}
+            seg_cuts = [0] + chrom_boundaries + [n]
+            for k in range(len(seg_cuts) - 1):
+                a, b = seg_cuts[k], seg_cuts[k + 1]
+                edge_set.add(a)
+                edge_set.add(b)
+                _, _, sub_edges = estimate_segment_widths(arr[a:b], tau_step=tau_step)
+                for se in sub_edges:
+                    edge_set.add(a + int(se))
+            edges = sorted(edge_set)
+            widths = np.zeros(n, dtype=int)
+            seg_ids = np.zeros(n, dtype=int)
+            for seg_idx in range(len(edges) - 1):
+                s_start = edges[seg_idx]
+                s_end = edges[seg_idx + 1]
+                widths[s_start:s_end] = s_end - s_start
+                seg_ids[s_start:s_end] = seg_idx
+        else:
+            widths, seg_ids, edges = estimate_segment_widths(arr, tau_step=tau_step)
     else:
+        if chrom_boundaries:
+            edges = sorted(set(int(e) for e in edges) | set(chrom_boundaries) | {0, n})
         widths = np.zeros(n, dtype=int)
         seg_ids = np.zeros(n, dtype=int)
         for seg_idx in range(len(edges) - 1):

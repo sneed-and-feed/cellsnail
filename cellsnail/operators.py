@@ -31,6 +31,10 @@ from cellsnail.core import (
     estimate_spatial_jitter,
     estimate_umi_depth,
     genotype_tiebreaker_so10,
+    hilbert_2d_decode,
+    hilbert_2d_encode,
+    hilbert_2d_encode_batch,
+    hilbert_2d_order,
     kelvin_mandel_so6_rotor,
     ledoit_wolf_shrinkage_so6,
     morse_cnv_filter,
@@ -46,6 +50,8 @@ from cellsnail.core import (
 
 try:
     from cellsnail._native import (
+        CellSnailArenaHandle,
+        allocate_aligned_arena,
         is_native_available,
         morse_gate_1d,
         morse_gate_genomic,
@@ -57,6 +63,8 @@ try:
         native_cryoem_sidechain_morse_filter,
         native_genotype_tiebreaker_so10,
         native_morse_dropout_filter,
+        native_morse_plateau_filter,
+        native_morse_plateau_filter_genomic,
         native_multiomic_covariance_rotor,
         native_pseudotime_spherical_cascade,
         native_ramachandran_cayley_integrator,

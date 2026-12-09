@@ -25,6 +25,13 @@ from typing import Any, Dict, Generator, Iterator, List, Optional, Tuple, Union
 
 import numpy as np
 
+try:
+    import scipy.sparse as _sp
+    _HAS_SCIPY_SPARSE = True
+except ImportError:
+    _sp = None  # type: ignore[assignment]
+    _HAS_SCIPY_SPARSE = False
+
 # Optional h5py support if present; otherwise pure-Python/NumPy zero-dependency container
 try:
     import h5py
@@ -50,7 +57,7 @@ class SingleCellContainer:
       varm: Dict mapping multidimensional feature arrays.
       uns: Dict containing unstructured metadata and parameters.
     """
-    X: np.ndarray
+    X: Any
     obs: Dict[str, Any] = field(default_factory=dict)
     var: Dict[str, Any] = field(default_factory=dict)
     obsm: Dict[str, np.ndarray] = field(default_factory=dict)
@@ -58,7 +65,8 @@ class SingleCellContainer:
     uns: Dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
-        if not isinstance(self.X, np.ndarray):
+        is_sparse_x = _HAS_SCIPY_SPARSE and _sp.issparse(self.X)
+        if not is_sparse_x and not isinstance(self.X, np.ndarray):
             self.X = np.asarray(self.X, dtype=np.float32)
         if self.X.ndim != 2:
             raise ValueError(f"X must be a 2D matrix (cells x features), got ndim={self.X.ndim}")
@@ -76,6 +84,15 @@ class SingleCellContainer:
             self.var["gene_name"] = [f"gene_{j}" for j in range(n_vars)]
         elif "gene_name" not in self.var and "gene_id" in self.var:
             self.var["gene_name"] = list(self.var["gene_id"])
+
+    @property
+    def is_sparse(self) -> bool:
+        return bool(_HAS_SCIPY_SPARSE and _sp.issparse(self.X))
+
+    def to_dense(self, dtype: type = np.float32) -> np.ndarray:
+        if self.is_sparse:
+            return np.asarray(self.X.toarray(), dtype=dtype)
+        return np.asarray(self.X, dtype=dtype)
 
     @property
     def shape(self) -> Tuple[int, int]:
@@ -137,13 +154,28 @@ def read_mtx(
     barcodes_path: Optional[Union[str, Path]] = None,
     dtype: type = np.float32,
     transpose_to_cells_x_genes: bool = True,
+    *,
+    dense: Optional[bool] = None,
+    sparse_format: str = "csr",
+    auto_dense_max_elements: int = 1_000_000,
 ) -> SingleCellContainer:
     """
     Read MatrixMarket coordinate matrix (.mtx or .mtx.gz) along with barcodes
-    and features/genes files into a SingleCellContainer.
+    and features/genes files into a SingleCellContainer without OOM-prone dense
+    allocation during parsing.
 
     By convention in 10x Genomics, .mtx is (n_features x n_barcodes).
     If transpose_to_cells_x_genes is True, the result is transposed to (n_obs, n_vars).
+
+    Parameters:
+      dense:
+        - `False`: Always return a `scipy.sparse` matrix (`csr_matrix` or `csc_matrix`),
+          preventing multi-GB dense allocations on 33k x 100k+ single-cell datasets.
+        - `True`: Convert the parsed sparse matrix to a dense `np.ndarray`.
+        - `None` (default): Keep sparse automatically whenever `n_rows * n_cols > auto_dense_max_elements`
+          (default 1,000,000 elements = 4 MB in float32); densify only small fixtures for
+          backward compatibility with existing callers.
+      sparse_format: `"csr"` or `"csc"` (applied to the final returned matrix when sparse).
     """
     mtx_p = Path(mtx_path)
     if not mtx_p.exists():
@@ -204,9 +236,14 @@ def read_mtx(
             raise ValueError(f"Invalid MatrixMarket size line: {line}")
 
         n_rows, n_cols, n_entries = int(dims[0]), int(dims[1]), int(dims[2])
-        matrix = np.zeros((n_rows, n_cols), dtype=dtype)
+        is_pattern = "pattern" in header.lower().split()
 
-        # Parse coordinate entries (1-indexed)
+        # Parse coordinate entries into O(nnz) sparse buffers (never allocates dense n_rows x n_cols!)
+        rows_buf = np.empty(n_entries, dtype=np.int64)
+        cols_buf = np.empty(n_entries, dtype=np.int64)
+        vals_buf = np.empty(n_entries, dtype=dtype)
+        count = 0
+
         for line in f:
             line = line.strip()
             if not line or line.startswith("%"):
@@ -214,29 +251,72 @@ def read_mtx(
             parts = line.split()
             r = int(parts[0]) - 1
             c = int(parts[1]) - 1
-            val = float(parts[2])
-            matrix[r, c] = val
+            val = 1.0 if (is_pattern or len(parts) < 3) else float(parts[2])
+            if count >= len(rows_buf):
+                # Defensive grow if file declares fewer entries than actual lines
+                new_cap = max(count + 1, len(rows_buf) * 2)
+                rows_buf = np.resize(rows_buf, new_cap)
+                cols_buf = np.resize(cols_buf, new_cap)
+                vals_buf = np.resize(vals_buf, new_cap)
+            rows_buf[count] = r
+            cols_buf[count] = c
+            vals_buf[count] = val
+            count += 1
 
-    # Transpose if single-cell convention (features x cells -> cells x features)
-    if transpose_to_cells_x_genes:
-        X = matrix.T
-        n_obs, n_vars = X.shape
-        if not barcodes:
-            barcodes = [f"cell_{i}" for i in range(n_obs)]
-        if not var_dict["gene_id"]:
-            var_dict["gene_id"] = [f"gene_{j}" for j in range(n_vars)]
-            var_dict["gene_name"] = [f"gene_{j}" for j in range(n_vars)]
+        rows_buf = rows_buf[:count]
+        cols_buf = cols_buf[:count]
+        vals_buf = vals_buf[:count]
+
+    total_elems = n_rows * n_cols
+    want_dense = bool(dense) if dense is not None else (total_elems <= int(auto_dense_max_elements))
+
+    if _HAS_SCIPY_SPARSE:
+        if transpose_to_cells_x_genes:
+            coo = _sp.coo_matrix((vals_buf, (cols_buf, rows_buf)), shape=(n_cols, n_rows), dtype=dtype)
+        else:
+            coo = _sp.coo_matrix((vals_buf, (rows_buf, cols_buf)), shape=(n_rows, n_cols), dtype=dtype)
+        fmt = sparse_format.strip().lower()
+        sparse_mat = coo.tocsc() if fmt == "csc" else coo.tocsr()
+        X: Any = np.asarray(sparse_mat.toarray(), dtype=dtype) if want_dense else sparse_mat
     else:
-        X = matrix
-        n_obs, n_vars = X.shape
-        if not barcodes:
-            barcodes = [f"cell_{i}" for i in range(n_obs)]
-        if not var_dict["gene_id"]:
-            var_dict["gene_id"] = [f"gene_{j}" for j in range(n_vars)]
-            var_dict["gene_name"] = [f"gene_{j}" for j in range(n_vars)]
+        if not want_dense:
+            raise ImportError("scipy.sparse is required for sparse MatrixMarket loading (dense=False)")
+        out_shape = (n_cols, n_rows) if transpose_to_cells_x_genes else (n_rows, n_cols)
+        X = np.zeros(out_shape, dtype=dtype)
+        if transpose_to_cells_x_genes:
+            X[cols_buf, rows_buf] = vals_buf
+        else:
+            X[rows_buf, cols_buf] = vals_buf
+
+    n_obs, n_vars = int(X.shape[0]), int(X.shape[1])
+    if not barcodes:
+        barcodes = [f"cell_{i}" for i in range(n_obs)]
+    if not var_dict["gene_id"]:
+        var_dict["gene_id"] = [f"gene_{j}" for j in range(n_vars)]
+        var_dict["gene_name"] = [f"gene_{j}" for j in range(n_vars)]
 
     obs_dict = {"cell_id": barcodes, "barcode": barcodes}
     return SingleCellContainer(X=X, obs=obs_dict, var=var_dict)
+
+
+def read_mtx_sparse(
+    mtx_path: Union[str, Path],
+    features_path: Optional[Union[str, Path]] = None,
+    barcodes_path: Optional[Union[str, Path]] = None,
+    dtype: type = np.float32,
+    transpose_to_cells_x_genes: bool = True,
+    sparse_format: str = "csr",
+) -> SingleCellContainer:
+    """Read MatrixMarket (.mtx / .mtx.gz) strictly as a sparse scipy matrix (zero dense allocation)."""
+    return read_mtx(
+        mtx_path,
+        features_path=features_path,
+        barcodes_path=barcodes_path,
+        dtype=dtype,
+        transpose_to_cells_x_genes=transpose_to_cells_x_genes,
+        dense=False,
+        sparse_format=sparse_format,
+    )
 
 
 def write_mtx(
@@ -255,9 +335,13 @@ def write_mtx(
     n_cells, n_features = container.shape
     X_t = container.X.T  # (n_features, n_cells)
 
-    # Non-zero coordinates
-    rows, cols = np.nonzero(X_t)
-    vals = X_t[rows, cols]
+    # Non-zero coordinates (sparse-safe, zero densification)
+    if _HAS_SCIPY_SPARSE and _sp.issparse(X_t):
+        coo_t = X_t.tocoo()
+        rows, cols, vals = coo_t.row, coo_t.col, coo_t.data
+    else:
+        rows, cols = np.nonzero(X_t)
+        vals = X_t[rows, cols]
     n_entries = len(vals)
 
     ext = ".gz" if compress else ""

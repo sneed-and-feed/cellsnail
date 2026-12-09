@@ -627,6 +627,45 @@ pub unsafe extern "C" fn morse_plateau_filter_f32(
     safe_core::morse_plateau_filter_f32(in_slice, out_slice, window_size);
 }
 
+/// Chromosome-boundary-aware multi-scale plateau filter (`morse_plateau_filter_genomic_f32`).
+///
+/// Validates non-decreasing `chrom_ids` and isolates plateau smoothing within each chromosome run.
+///
+/// # Safety
+/// `chrom_ids`, `in_ptr`, and `out_ptr` must be non-null, aligned pointers to `n` elements,
+/// and `out_ptr` must not overlap `in_ptr` or `chrom_ids`.
+#[no_mangle]
+pub unsafe extern "C" fn morse_plateau_filter_genomic_f32(
+    chrom_ids: *const u32,
+    in_ptr: *const f32,
+    out_ptr: *mut f32,
+    n: usize,
+    window_size: usize,
+) -> i32 {
+    if chrom_ids.is_null()
+        || in_ptr.is_null()
+        || out_ptr.is_null()
+        || !chrom_ids.is_aligned()
+        || !in_ptr.is_aligned()
+        || !out_ptr.is_aligned()
+        || n == 0
+    {
+        return ERR_GENOMIC_NULL_OR_EMPTY;
+    }
+    let Some(bytes) = safe_core::checked_slice_bytes(n, core::mem::size_of::<f32>()) else {
+        return ERR_GENOMIC_NULL_OR_EMPTY;
+    };
+    if byte_ranges_overlap(in_ptr as usize, bytes, out_ptr as usize, bytes)
+        || byte_ranges_overlap(chrom_ids as usize, bytes, out_ptr as usize, bytes)
+    {
+        return ERR_GENOMIC_NULL_OR_EMPTY;
+    }
+    let c_slice = core::slice::from_raw_parts(chrom_ids, n);
+    let in_slice = core::slice::from_raw_parts(in_ptr, n);
+    let out_slice = core::slice::from_raw_parts_mut(out_ptr, n);
+    safe_core::morse_plateau_filter_genomic_f32(c_slice, in_slice, out_slice, window_size)
+}
+
 // ============================================================================
 // Continuity Clutter Filter & Cell-Cycle Deconfounder FFI Shims
 // ============================================================================
@@ -1306,6 +1345,129 @@ pub unsafe extern "C" fn cellsnail_contact_sheaf_se3_f32(
     );
 }
 
+/// Caller-owned arena variant of `cellsnail_contact_sheaf_se3_f32` using `arena.se3_twists`
+/// scratch storage (eliminates 24 KiB stack allocation and supports multi-threaded isolated arenas).
+///
+/// # Safety
+/// `arena` must be a valid 64-byte aligned pointer to a caller-owned `CellSnailArena` disjoint from
+/// inputs and outputs. Other pointer contracts match [`cellsnail_contact_sheaf_se3_f32`].
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn cellsnail_contact_sheaf_se3_arena_f32(
+    arena: *mut CellSnailArena,
+    coords: *const f32,
+    edges: *const u32,
+    num_residues: usize,
+    num_edges: usize,
+    mut_residue: usize,
+    mut_twist: *const f32,
+    num_iters: usize,
+    twists_out: *mut f32,
+    eta_out: *mut f32,
+    penetration_res: *mut f32,
+) {
+    if !is_aligned_64(arena)
+        || coords.is_null()
+        || edges.is_null()
+        || !coords.is_aligned()
+        || !edges.is_aligned()
+        || !ptr_aligned_or_null(mut_twist)
+        || !ptr_mut_aligned_or_null(twists_out)
+        || !ptr_mut_aligned_or_null(eta_out)
+        || !ptr_mut_aligned_or_null(penetration_res)
+        || num_residues == 0
+    {
+        return;
+    }
+
+    let n_res = num_residues.min(safe_core::MAX_SE3_RESIDUES);
+    let n_edg = num_edges.min(safe_core::MAX_SE3_EDGES);
+    let arena_bytes = core::mem::size_of::<CellSnailArena>();
+    let coords_bytes = n_res * 3 * core::mem::size_of::<f32>();
+    let edges_bytes = n_edg * 2 * core::mem::size_of::<u32>();
+    let twists_bytes = n_res * 6 * core::mem::size_of::<f32>();
+    let eta_bytes = n_res * core::mem::size_of::<f32>();
+
+    if byte_ranges_overlap(arena as usize, arena_bytes, coords as usize, coords_bytes)
+        || byte_ranges_overlap(arena as usize, arena_bytes, edges as usize, edges_bytes)
+        || (!twists_out.is_null()
+            && byte_ranges_overlap(arena as usize, arena_bytes, twists_out as usize, twists_bytes))
+        || (!eta_out.is_null()
+            && byte_ranges_overlap(arena as usize, arena_bytes, eta_out as usize, eta_bytes))
+        || (!penetration_res.is_null()
+            && byte_ranges_overlap(arena as usize, arena_bytes, penetration_res as usize, 4))
+    {
+        return;
+    }
+    if !twists_out.is_null() {
+        let tw_addr = twists_out as usize;
+        if byte_ranges_overlap(coords as usize, coords_bytes, tw_addr, twists_bytes)
+            || byte_ranges_overlap(edges as usize, edges_bytes, tw_addr, twists_bytes)
+            || (!eta_out.is_null()
+                && byte_ranges_overlap(eta_out as usize, eta_bytes, tw_addr, twists_bytes))
+            || (!penetration_res.is_null()
+                && byte_ranges_overlap(penetration_res as usize, 4, tw_addr, twists_bytes))
+        {
+            return;
+        }
+    }
+    if !eta_out.is_null() {
+        let eta_addr = eta_out as usize;
+        if byte_ranges_overlap(coords as usize, coords_bytes, eta_addr, eta_bytes)
+            || byte_ranges_overlap(edges as usize, edges_bytes, eta_addr, eta_bytes)
+            || (!penetration_res.is_null()
+                && byte_ranges_overlap(penetration_res as usize, 4, eta_addr, eta_bytes))
+        {
+            return;
+        }
+    }
+    if !penetration_res.is_null()
+        && (byte_ranges_overlap(coords as usize, coords_bytes, penetration_res as usize, 4)
+            || byte_ranges_overlap(edges as usize, edges_bytes, penetration_res as usize, 4))
+    {
+        return;
+    }
+
+    let coords_slice = core::slice::from_raw_parts(coords, n_res * 3);
+    let edges_slice = core::slice::from_raw_parts(edges, n_edg * 2);
+    let mut mt_buf = [0.0f32; 6];
+    let mt_opt = if mut_twist.is_null() {
+        None
+    } else {
+        core::ptr::copy_nonoverlapping(mut_twist, mt_buf.as_mut_ptr(), 6);
+        Some(&mt_buf)
+    };
+    let twists_slice = if twists_out.is_null() {
+        None
+    } else {
+        Some(core::slice::from_raw_parts_mut(twists_out, n_res * 6))
+    };
+    let eta_slice = if eta_out.is_null() {
+        None
+    } else {
+        Some(core::slice::from_raw_parts_mut(eta_out, n_res))
+    };
+    let pen_opt = if penetration_res.is_null() {
+        None
+    } else {
+        Some(&mut *penetration_res)
+    };
+
+    safe_core::cellsnail_contact_sheaf_se3_with_scratch_f32(
+        coords_slice,
+        edges_slice,
+        n_res,
+        n_edg,
+        mut_residue,
+        mt_opt,
+        num_iters,
+        &mut (*arena).se3_twists,
+        twists_slice,
+        eta_slice,
+        pen_opt,
+    );
+}
+
 /// Allosteric pocket sheaf solver.
 ///
 /// # Safety
@@ -1893,6 +2055,116 @@ mod tests {
         assert!(dv_n >= -1e-6);
         assert_eq!(eta_out[0], 1.0);
         assert!(eta_out[1] > 0.0);
+    }
+
+    #[test]
+    fn test_contact_sheaf_se3_reports_real_nonzero_penetration_residual_when_unconverged() {
+        // 3-node chain with only 1 iteration leaves a true residual penetration of 0.0625
+        let coords = [0.0f32, 0.0, 0.0, 3.8, 0.0, 0.0, 7.6, 0.0, 0.0];
+        let edges = [0u32, 1u32, 1u32, 2u32];
+        let mut_twist = [0.0f32, 0.0, 0.0, 1.0, 0.0, 0.0];
+        let mut twists_out = [0.0f32; 18];
+        let mut eta_out = [0.0f32; 3];
+        let mut pen_res = 0.0f32;
+
+        unsafe {
+            cellsnail_contact_sheaf_se3_f32(
+                coords.as_ptr(),
+                edges.as_ptr(),
+                3,
+                2,
+                0,
+                mut_twist.as_ptr(),
+                1,
+                twists_out.as_mut_ptr(),
+                eta_out.as_mut_ptr(),
+                &mut pen_res,
+            );
+        }
+        assert!(
+            (pen_res - 0.0625).abs() < 1e-6,
+            "Expected exact post-relaxation residual 0.0625, got {pen_res}"
+        );
+
+        // Caller-owned arena variant must produce identical twists, eta, and residual
+        let layout = core::alloc::Layout::new::<CellSnailArena>();
+        let arena_ptr = unsafe { std::alloc::alloc_zeroed(layout) as *mut CellSnailArena };
+        assert!(!arena_ptr.is_null());
+        let mut twists_arena = [0.0f32; 18];
+        let mut eta_arena = [0.0f32; 3];
+        let mut pen_arena = 0.0f32;
+        unsafe {
+            cellsnail_arena_init(arena_ptr);
+            cellsnail_contact_sheaf_se3_arena_f32(
+                arena_ptr,
+                coords.as_ptr(),
+                edges.as_ptr(),
+                3,
+                2,
+                0,
+                mut_twist.as_ptr(),
+                1,
+                twists_arena.as_mut_ptr(),
+                eta_arena.as_mut_ptr(),
+                &mut pen_arena,
+            );
+            std::alloc::dealloc(arena_ptr as *mut u8, layout);
+        }
+        assert_eq!(twists_arena, twists_out);
+        assert_eq!(eta_arena, eta_out);
+        assert_eq!(pen_arena, pen_res);
+    }
+
+    #[test]
+    fn test_morse_plateau_filter_genomic_prevents_cross_chromosome_bleed() {
+        // Two chromosomes with a small jump (<= tau_step=1.5) that raw morse_plateau_filter_f32
+        // would bleed across, while morse_plateau_filter_genomic_f32 isolates strictly per chrom!
+        let mut chroms = [1u32; 24];
+        for c in &mut chroms[12..] {
+            *c = 2;
+        }
+        let mut input = [2.0f32; 24];
+        for v in &mut input[12..] {
+            *v = 3.0f32; // diff = 1.0 <= 1.5!
+        }
+
+        let mut out_raw = [0.0f32; 24];
+        let mut out_genomic = [0.0f32; 24];
+        unsafe {
+            morse_plateau_filter_f32(input.as_ptr(), out_raw.as_mut_ptr(), 24, 5);
+            let rc = morse_plateau_filter_genomic_f32(
+                chroms.as_ptr(),
+                input.as_ptr(),
+                out_genomic.as_mut_ptr(),
+                24,
+                5,
+            );
+            assert_eq!(rc, GENOMIC_VALID);
+        }
+        // Raw filter bleeds across index 11/12 because |3.0 - 2.0| = 1.0 <= 1.5:
+        assert!(out_raw[11] > 2.01 && out_raw[12] < 2.99);
+        // Genomic-aware filter keeps chr1 == 2.0 and chr2 == 3.0 with ZERO bleed:
+        for &v in &out_genomic[..12] {
+            assert!((v - 2.0).abs() < 1e-6);
+        }
+        for &v in &out_genomic[12..] {
+            assert!((v - 3.0).abs() < 1e-6);
+        }
+
+        // Unsorted chrom_ids rejected with ERR_GENOMIC_UNSORTED_CHROMOSOMES
+        let bad_chroms = [2u32, 2, 1, 1];
+        let small_in = [1.0f32; 4];
+        let mut small_out = [0.0f32; 4];
+        let rc_bad = unsafe {
+            morse_plateau_filter_genomic_f32(
+                bad_chroms.as_ptr(),
+                small_in.as_ptr(),
+                small_out.as_mut_ptr(),
+                4,
+                3,
+            )
+        };
+        assert_eq!(rc_bad, ERR_GENOMIC_UNSORTED_CHROMOSOMES);
     }
 
     #[test]

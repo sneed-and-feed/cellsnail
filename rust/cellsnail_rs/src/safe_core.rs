@@ -472,6 +472,45 @@ pub fn morse_plateau_filter_f32(input: &[f32], output: &mut [f32], window_size: 
     }
 }
 
+/// Chromosome-boundary-aware multi-scale plateau filter (`morse_plateau_filter_genomic_f32`).
+///
+/// Validates non-decreasing `chrom_ids` (`ERR_GENOMIC_UNSORTED_CHROMOSOMES = -3` on unsorted input)
+/// and partitions `input` into maximal contiguous single-chromosome runs before running
+/// [`morse_plateau_filter_f32`] independently on each chromosome, guaranteeing zero cross-chromosome
+/// bleed of step thresholds or smoothing windows.
+pub fn morse_plateau_filter_genomic_f32(
+    chrom_ids: &[u32],
+    input: &[f32],
+    output: &mut [f32],
+    window_size: usize,
+) -> i32 {
+    let n = input.len();
+    if n == 0 || chrom_ids.len() < n || output.len() < n {
+        return crate::ERR_GENOMIC_NULL_OR_EMPTY;
+    }
+    for i in 1..n {
+        if chrom_ids[i] < chrom_ids[i - 1] {
+            return crate::ERR_GENOMIC_UNSORTED_CHROMOSOMES;
+        }
+    }
+
+    let mut run_start = 0usize;
+    while run_start < n {
+        let cur_chrom = chrom_ids[run_start];
+        let mut run_end = run_start + 1;
+        while run_end < n && chrom_ids[run_end] == cur_chrom {
+            run_end += 1;
+        }
+        morse_plateau_filter_f32(
+            &input[run_start..run_end],
+            &mut output[run_start..run_end],
+            window_size,
+        );
+        run_start = run_end;
+    }
+    crate::GENOMIC_VALID
+}
+
 // ============================================================================
 // Continuity Clutter Filter & Cell-Cycle Deconfounder (Theorem 2.13)
 // ============================================================================
@@ -995,9 +1034,11 @@ pub fn cellsnail_cryoem_morse_3d_f32(
 }
 
 /// Iterative unilateral `SE(3)` contact coboundary relaxation + per-residue
-/// non-local causal leverage score `eta_nonlocal in [0, 1]` (Theorem 2.20).
+/// non-local causal leverage score `eta_nonlocal in [0, 1]` (Theorem 2.20),
+/// using a caller-supplied flat `se3_twists` scratch slice (`>= 6 * n_res` `f32`s)
+/// to avoid 24 KiB stack allocation.
 #[allow(clippy::too_many_arguments)]
-pub fn cellsnail_contact_sheaf_se3_f32(
+pub fn cellsnail_contact_sheaf_se3_with_scratch_f32(
     coords: &[f32],
     edges: &[u32],
     num_residues: usize,
@@ -1005,6 +1046,7 @@ pub fn cellsnail_contact_sheaf_se3_f32(
     mut_residue: usize,
     mut_twist: Option<&[f32; 6]>,
     num_iters: usize,
+    twists_scratch: &mut [f32],
     twists_out: Option<&mut [f32]>,
     eta_out: Option<&mut [f32]>,
     penetration_res: Option<&mut f32>,
@@ -1014,26 +1056,27 @@ pub fn cellsnail_contact_sheaf_se3_f32(
     }
     let n_res = num_residues.min(MAX_SE3_RESIDUES);
     let n_edg = num_edges.min(MAX_SE3_EDGES);
-    if coords.len() < n_res * 3 || edges.len() < n_edg * 2 {
+    if coords.len() < n_res * 3 || edges.len() < n_edg * 2 || twists_scratch.len() < n_res * 6 {
         return;
     }
 
     let iters = if num_iters == 0 { 20 } else { num_iters };
-    let mut twists = [[0.0f32; 6]; MAX_SE3_RESIDUES];
+    twists_scratch[..n_res * 6].fill(0.0f32);
 
     let m = if mut_residue < n_res { mut_residue } else { 0 };
     if let Some(mt) = mut_twist {
-        twists[m] = *mt;
+        twists_scratch[m * 6..m * 6 + 6].copy_from_slice(mt);
     } else {
-        twists[m][3] = 1.0f32;
+        twists_scratch[m * 6 + 3] = 1.0f32;
     }
 
-    let mut_energy_sq = twists[m][0] * twists[m][0]
-        + twists[m][1] * twists[m][1]
-        + twists[m][2] * twists[m][2]
-        + twists[m][3] * twists[m][3]
-        + twists[m][4] * twists[m][4]
-        + twists[m][5] * twists[m][5];
+    let m_base = m * 6;
+    let mut_energy_sq = twists_scratch[m_base] * twists_scratch[m_base]
+        + twists_scratch[m_base + 1] * twists_scratch[m_base + 1]
+        + twists_scratch[m_base + 2] * twists_scratch[m_base + 2]
+        + twists_scratch[m_base + 3] * twists_scratch[m_base + 3]
+        + twists_scratch[m_base + 4] * twists_scratch[m_base + 4]
+        + twists_scratch[m_base + 5] * twists_scratch[m_base + 5];
     let mut_energy = sqrt_f32(mut_energy_sq).max(1e-6);
 
     for _ in 0..iters {
@@ -1056,31 +1099,33 @@ pub fn cellsnail_contact_sheaf_se3_f32(
             let ny = dy / dist;
             let nz = dz / dist;
 
-            let dv_x = twists[v][3] - twists[u][3];
-            let dv_y = twists[v][4] - twists[u][4];
-            let dv_z = twists[v][5] - twists[u][5];
+            let ub = u * 6;
+            let vb = v * 6;
+            let dv_x = twists_scratch[vb + 3] - twists_scratch[ub + 3];
+            let dv_y = twists_scratch[vb + 4] - twists_scratch[ub + 4];
+            let dv_z = twists_scratch[vb + 5] - twists_scratch[ub + 5];
             let delta_v_n = dv_x * nx + dv_y * ny + dv_z * nz;
 
             if delta_v_n < 0.0 {
                 let pen = -delta_v_n;
                 let half_pen = 0.5f32 * pen;
 
-                twists[u][3] -= half_pen * nx;
-                twists[u][4] -= half_pen * ny;
-                twists[u][5] -= half_pen * nz;
+                twists_scratch[ub + 3] -= half_pen * nx;
+                twists_scratch[ub + 4] -= half_pen * ny;
+                twists_scratch[ub + 5] -= half_pen * nz;
 
-                twists[v][3] += half_pen * nx;
-                twists[v][4] += half_pen * ny;
-                twists[v][5] += half_pen * nz;
+                twists_scratch[vb + 3] += half_pen * nx;
+                twists_scratch[vb + 4] += half_pen * ny;
+                twists_scratch[vb + 5] += half_pen * nz;
 
                 let rot_impulse = 0.1f32 * pen;
-                twists[u][0] += rot_impulse * ny;
-                twists[u][1] += rot_impulse * nz;
-                twists[u][2] += rot_impulse * nx;
+                twists_scratch[ub] += rot_impulse * ny;
+                twists_scratch[ub + 1] += rot_impulse * nz;
+                twists_scratch[ub + 2] += rot_impulse * nx;
 
-                twists[v][0] += rot_impulse * ny;
-                twists[v][1] += rot_impulse * nz;
-                twists[v][2] += rot_impulse * nx;
+                twists_scratch[vb] += rot_impulse * ny;
+                twists_scratch[vb + 1] += rot_impulse * nz;
+                twists_scratch[vb + 2] += rot_impulse * nx;
             }
         }
     }
@@ -1104,23 +1149,59 @@ pub fn cellsnail_contact_sheaf_se3_f32(
         let ny = dy / dist;
         let nz = dz / dist;
 
-        let delta_v_n = (twists[v][3] - twists[u][3]) * nx
-            + (twists[v][4] - twists[u][4]) * ny
-            + (twists[v][5] - twists[u][5]) * nz;
+        let ub = u * 6;
+        let vb = v * 6;
+        let delta_v_n = (twists_scratch[vb + 3] - twists_scratch[ub + 3]) * nx
+            + (twists_scratch[vb + 4] - twists_scratch[ub + 4]) * ny
+            + (twists_scratch[vb + 5] - twists_scratch[ub + 5]) * nz;
 
         if delta_v_n < 0.0 {
             let pen = -delta_v_n;
-            twists[u][3] -= 0.5f32 * pen * nx;
-            twists[u][4] -= 0.5f32 * pen * ny;
-            twists[u][5] -= 0.5f32 * pen * nz;
-            twists[v][3] += 0.5f32 * pen * nx;
-            twists[v][4] += 0.5f32 * pen * ny;
-            twists[v][5] += 0.5f32 * pen * nz;
+            twists_scratch[ub + 3] -= 0.5f32 * pen * nx;
+            twists_scratch[ub + 4] -= 0.5f32 * pen * ny;
+            twists_scratch[ub + 5] -= 0.5f32 * pen * nz;
+            twists_scratch[vb + 3] += 0.5f32 * pen * nx;
+            twists_scratch[vb + 4] += 0.5f32 * pen * ny;
+            twists_scratch[vb + 5] += 0.5f32 * pen * nz;
         }
     }
 
+    // Evaluate actual post-relaxation maximum contact penetration residual across all edges.
     if let Some(pen_out) = penetration_res {
-        *pen_out = 0.0f32;
+        let mut max_pen = 0.0f32;
+        for e in 0..n_edg {
+            let u = edges[2 * e] as usize;
+            let v = edges[2 * e + 1] as usize;
+            if u >= n_res || v >= n_res || u == v {
+                continue;
+            }
+
+            let dx = coords[3 * v] - coords[3 * u];
+            let dy = coords[3 * v + 1] - coords[3 * u + 1];
+            let dz = coords[3 * v + 2] - coords[3 * u + 2];
+            let dist = sqrt_f32(dx * dx + dy * dy + dz * dz);
+            if dist < 1e-6 {
+                continue;
+            }
+
+            let nx = dx / dist;
+            let ny = dy / dist;
+            let nz = dz / dist;
+
+            let ub = u * 6;
+            let vb = v * 6;
+            let delta_v_n = (twists_scratch[vb + 3] - twists_scratch[ub + 3]) * nx
+                + (twists_scratch[vb + 4] - twists_scratch[ub + 4]) * ny
+                + (twists_scratch[vb + 5] - twists_scratch[ub + 5]) * nz;
+
+            if delta_v_n < 0.0 {
+                let pen = -delta_v_n;
+                if pen > max_pen {
+                    max_pen = pen;
+                }
+            }
+        }
+        *pen_out = max_pen;
     }
 
     let mx_coord = coords[3 * m];
@@ -1130,7 +1211,9 @@ pub fn cellsnail_contact_sheaf_se3_f32(
     let mut eta_opt = eta_out.filter(|e| e.len() >= n_res);
     let mut tw_opt = twists_out.filter(|t| t.len() >= n_res * 6);
 
-    for (i, tw) in twists.iter().take(n_res).enumerate() {
+    for i in 0..n_res {
+        let ib = i * 6;
+        let tw = &twists_scratch[ib..ib + 6];
         let e_sq = tw[0] * tw[0]
             + tw[1] * tw[1]
             + tw[2] * tw[2]
@@ -1155,9 +1238,40 @@ pub fn cellsnail_contact_sheaf_se3_f32(
             eo[i] = eta;
         }
         if let Some(ref mut to) = tw_opt {
-            to[i * 6..i * 6 + 6].copy_from_slice(tw);
+            to[ib..ib + 6].copy_from_slice(tw);
         }
     }
+}
+
+/// Iterative unilateral `SE(3)` contact coboundary relaxation + per-residue
+/// non-local causal leverage score `eta_nonlocal in [0, 1]` (Theorem 2.20).
+#[allow(clippy::too_many_arguments)]
+pub fn cellsnail_contact_sheaf_se3_f32(
+    coords: &[f32],
+    edges: &[u32],
+    num_residues: usize,
+    num_edges: usize,
+    mut_residue: usize,
+    mut_twist: Option<&[f32; 6]>,
+    num_iters: usize,
+    twists_out: Option<&mut [f32]>,
+    eta_out: Option<&mut [f32]>,
+    penetration_res: Option<&mut f32>,
+) {
+    let mut twists_scratch = [0.0f32; MAX_SE3_RESIDUES * 6];
+    cellsnail_contact_sheaf_se3_with_scratch_f32(
+        coords,
+        edges,
+        num_residues,
+        num_edges,
+        mut_residue,
+        mut_twist,
+        num_iters,
+        &mut twists_scratch,
+        twists_out,
+        eta_out,
+        penetration_res,
+    );
 }
 
 /// Shifts an IEEE-754 `f32`'s magnitude by `delta` ULPs while preserving its sign bit.

@@ -134,6 +134,7 @@ int32_t morse_gate_genomic_intervals_f32(const GenomicInterval* intervals, const
 
 void morse_dropout_filter_adaptive_f32(const float* in, const float* prior, float* out, float* salience, size_t n, float mad_floor, float tau, float lambda_blend);
 void morse_plateau_filter_f32(const float* in, float* out, size_t n, size_t window_size);
+int32_t morse_plateau_filter_genomic_f32(const uint32_t* chrom_ids, const float* in, float* out, size_t n, size_t window_size);
 
 /* Continuity Clutter Filter / Cell-Cycle Deconfounder */
 void continuity_clutter_filter_f32(const float* in, float* out, uint8_t* clock_mask, size_t n, size_t t_steps);
@@ -165,6 +166,7 @@ void cryoem_sidechain_morse_filter_f32(const float* in, float* out, float* salie
 
 /* Contact Sheaf SE(3) Step / Allosteric Pocket Sheaf Solver */
 void cellsnail_contact_sheaf_se3_f32(const float* coords, const uint32_t* edges, size_t num_residues, size_t num_edges, size_t mut_residue, const float* mut_twist, size_t num_iters, float* twists_out, float* eta_out, float* penetration_res);
+void cellsnail_contact_sheaf_se3_arena_f32(CellSnailArena* arena, const float* coords, const uint32_t* edges, size_t num_residues, size_t num_edges, size_t mut_residue, const float* mut_twist, size_t num_iters, float* twists_out, float* eta_out, float* penetration_res);
 void allosteric_pocket_sheaf_solver(const float* coords, const uint32_t* edges, size_t num_residues, size_t num_edges, size_t mut_residue, const float* mut_twist, size_t num_iters, float* twists_out, float* eta_out, float* penetration_res);
 void allosteric_pocket_sheaf_solver_f32(const float* coords, const uint32_t* edges, size_t num_residues, size_t num_edges, size_t mut_residue, const float* mut_twist, size_t num_iters, float* twists_out, float* eta_out, float* penetration_res);
 

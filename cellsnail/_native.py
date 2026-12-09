@@ -261,6 +261,17 @@ def _setup_function_signatures(lib: ctypes.CDLL) -> None:
         ]
         func_plateau.restype = None
 
+    func_plateau_genomic = getattr(lib, "morse_plateau_filter_genomic_f32", None)
+    if func_plateau_genomic:
+        func_plateau_genomic.argtypes = [
+            ctypes.POINTER(ctypes.c_uint32),
+            ctypes.POINTER(ctypes.c_float),
+            ctypes.POINTER(ctypes.c_float),
+            ctypes.c_size_t,
+            ctypes.c_size_t,
+        ]
+        func_plateau_genomic.restype = ctypes.c_int32
+
     for sym in ["contact_sheaf_se2_step_adaptive_f32", "spatial_tissue_sheaf_solver_huber_f32"]:
         func = getattr(lib, sym, None)
         if func:
@@ -321,6 +332,23 @@ def _setup_function_signatures(lib: ctypes.CDLL) -> None:
             ]
             func.restype = None
 
+    func_se3_arena = getattr(lib, "cellsnail_contact_sheaf_se3_arena_f32", None)
+    if func_se3_arena:
+        func_se3_arena.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_float),
+            ctypes.POINTER(ctypes.c_uint32),
+            ctypes.c_size_t,
+            ctypes.c_size_t,
+            ctypes.c_size_t,
+            ctypes.POINTER(ctypes.c_float),
+            ctypes.c_size_t,
+            ctypes.POINTER(ctypes.c_float),
+            ctypes.POINTER(ctypes.c_float),
+            ctypes.POINTER(ctypes.c_float),
+        ]
+        func_se3_arena.restype = None
+
     for sym in ["cellsnail_cayley_ramachandran_f32", "ramachandran_cayley_integrator", "ramachandran_cayley_integrator_f32"]:
         func = getattr(lib, sym, None)
         if func:
@@ -355,6 +383,64 @@ def is_native_available() -> bool:
         return True
     except Exception:
         return False
+
+
+# =============================================================================
+# Caller-Owned 64-Byte Cache-Line Aligned CellSnailArena Handle
+# =============================================================================
+
+_ARENA_DEFAULT_BYTES = 1_303_360
+_ARENA_ALIGNMENT_BYTES = 64
+
+
+class CellSnailArenaHandle:
+    """Caller-owned 64-byte aligned CellSnailArena buffer for thread-safe native FFI.
+
+    Unlike ``cellsnail_arena_global()`` (which aliases a process-global static
+    singleton), each ``CellSnailArenaHandle`` owns an isolated, 64-byte aligned
+    backing buffer that can be passed concurrently from independent threads into
+    arena-aware C-ABI kernels without data races.
+    """
+
+    def __init__(self, reset: bool = True) -> None:
+        self._lib: Optional[ctypes.CDLL] = None
+        arena_bytes = _ARENA_DEFAULT_BYTES
+        try:
+            self._lib = load_native_library()
+            arena_bytes = int(self._lib.cellsnail_arena_size_bytes())
+        except Exception:
+            if _require_native_enabled():
+                raise
+            self._lib = None
+
+        raw = np.zeros(arena_bytes + _ARENA_ALIGNMENT_BYTES, dtype=np.uint8)
+        raw_addr = int(raw.ctypes.data)
+        pad = (_ARENA_ALIGNMENT_BYTES - (raw_addr % _ARENA_ALIGNMENT_BYTES)) % _ARENA_ALIGNMENT_BYTES
+        self._raw = raw
+        self._buf = raw[pad : pad + arena_bytes]
+        self.base_address: int = int(self._buf.ctypes.data)
+        self.size_bytes: int = arena_bytes
+        self.ptr: ctypes.c_void_p = ctypes.c_void_p(self.base_address)
+
+        if self._lib is not None and reset:
+            self._lib.cellsnail_arena_init(self.ptr)
+
+    def reset(self) -> None:
+        """Zero/reinitialize the caller-owned arena."""
+        if self._lib is not None:
+            self._lib.cellsnail_arena_reset(self.ptr)
+        else:
+            self._buf.fill(0)
+
+    @property
+    def buffer(self) -> np.ndarray:
+        """Underlying 64-byte aligned ``uint8`` NumPy view of length ``size_bytes``."""
+        return self._buf
+
+
+def allocate_aligned_arena(reset: bool = True) -> CellSnailArenaHandle:
+    """Allocate a fresh, caller-owned 64-byte aligned ``CellSnailArenaHandle``."""
+    return CellSnailArenaHandle(reset=reset)
 
 
 # =============================================================================
@@ -682,10 +768,92 @@ def native_morse_dropout_filter_adaptive(
     return out.reshape(arr.shape), sal.reshape(arr.shape)
 
 
+def native_morse_plateau_filter_genomic(
+    chrom_ids: Union[np.ndarray, List[int]],
+    in_arr: np.ndarray,
+    window_size: int = 5,
+) -> Tuple[np.ndarray, int]:
+    """Chromosome-boundary-aware Morse plateau filter preventing cross-chromosome bleed.
+
+    Returns ``(filtered, status_code)`` where ``status_code == 0`` indicates valid
+    non-decreasing chromosome IDs and ``-3`` indicates unsorted chromosomes.
+    """
+    c_arr = np.ascontiguousarray(chrom_ids, dtype=np.uint32).ravel()
+    arr = np.ascontiguousarray(in_arr, dtype=np.float32)
+    orig_shape = arr.shape
+    n = arr.size
+    if c_arr.size != n:
+        raise ValueError(
+            f"Array sizes must match: chrom_ids={c_arr.size}, in_arr={n}"
+        )
+    if n == 0:
+        return np.zeros(orig_shape, dtype=np.float32), CELLSNAIL_ERR_GENOMIC_NULL_OR_EMPTY
+
+    out = np.zeros(n, dtype=np.float32)
+    try:
+        lib = load_native_library()
+        func = getattr(lib, "morse_plateau_filter_genomic_f32", None)
+        if func is not None:
+            c_ptr = c_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_uint32))
+            in_ptr = arr.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
+            out_ptr = out.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
+            code = int(func(c_ptr, in_ptr, out_ptr, n, int(window_size)))
+            return out.reshape(orig_shape), code
+    except Exception:
+        if _require_native_enabled():
+            raise
+
+    # Pure-Python fallback matching Rust safe_core::morse_plateau_filter_genomic_f32
+    flat = arr.ravel()
+    if n > 1 and np.any(c_arr[1:] < c_arr[:-1]):
+        return out.reshape(orig_shape), CELLSNAIL_ERR_GENOMIC_UNSORTED_CHROMOSOMES
+
+    def _plateau_segment(seg: np.ndarray, w: int) -> np.ndarray:
+        seg_n = seg.size
+        if seg_n == 0:
+            return seg.copy()
+        res = seg.copy()
+        w_eff = max(1, min(int(w), seg_n))
+        half = w_eff // 2
+        if half == 0:
+            return res
+        for i in range(seg_n):
+            d_left = i
+            d_right = (seg_n - 1) - i
+            m = min(half, d_left, d_right)
+            if m == 0:
+                res[i] = seg[i]
+            else:
+                res[i] = np.float32(np.mean(seg[i - m : i + m + 1]))
+        return res
+
+    start = 0
+    while start < n:
+        cid = c_arr[start]
+        end = start + 1
+        while end < n and c_arr[end] == cid:
+            end += 1
+        out[start:end] = _plateau_segment(flat[start:end], window_size)
+        start = end
+
+    return out.reshape(orig_shape), CELLSNAIL_GENOMIC_VALID
+
+
 def native_morse_plateau_filter(
     in_arr: np.ndarray,
     window_size: int = 5,
+    chrom_ids: Optional[Union[np.ndarray, List[int]]] = None,
 ) -> np.ndarray:
+    if chrom_ids is not None:
+        out, status = native_morse_plateau_filter_genomic(
+            chrom_ids, in_arr, window_size=window_size
+        )
+        if status != CELLSNAIL_GENOMIC_VALID:
+            raise ValueError(
+                f"Invalid chromosome ordering for plateau filter (status={status})"
+            )
+        return out
+
     lib = load_native_library()
     arr = np.ascontiguousarray(in_arr, dtype=np.float32)
     n = arr.size
@@ -800,8 +968,14 @@ def native_allosteric_pocket_sheaf_solver(
     mut_residue: int = 0,
     mut_twist: Optional[np.ndarray] = None,
     num_iters: int = 20,
+    arena: Optional[CellSnailArenaHandle] = None,
 ) -> Tuple[np.ndarray, np.ndarray, float]:
-    """Iterative unilateral SE(3) contact coboundary relaxation + per-residue non-local leverage (Theorem 2.20)."""
+    """Iterative unilateral SE(3) contact coboundary relaxation + per-residue non-local leverage (Theorem 2.20).
+
+    When ``arena`` is provided (a caller-owned ``CellSnailArenaHandle``), dispatches to
+    ``cellsnail_contact_sheaf_se3_arena_f32`` using ``arena.se3_twists`` as scratch instead
+    of a 24 KiB stack allocation.
+    """
     c_arr = np.ascontiguousarray(coords, dtype=np.float32).reshape(-1, 3)
     num_residues = c_arr.shape[0]
     e_arr = np.ascontiguousarray(edges, dtype=np.uint32).reshape(-1, 2)
@@ -823,6 +997,25 @@ def native_allosteric_pocket_sheaf_solver(
             m_ptr = m_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
         else:
             m_ptr = None
+
+        if arena is not None:
+            arena_func = getattr(lib, "cellsnail_contact_sheaf_se3_arena_f32", None)
+            if arena_func is not None:
+                arena_ptr = arena.ptr if isinstance(arena, CellSnailArenaHandle) else ctypes.c_void_p(int(arena))
+                arena_func(
+                    arena_ptr,
+                    c_ptr,
+                    e_ptr,
+                    ctypes.c_size_t(num_residues),
+                    ctypes.c_size_t(num_edges),
+                    ctypes.c_size_t(mut_residue),
+                    m_ptr,
+                    ctypes.c_size_t(num_iters),
+                    twists_ptr,
+                    eta_ptr,
+                    ctypes.byref(pen_res),
+                )
+                return twists_out, eta_out, float(pen_res.value)
 
         func = getattr(lib, "allosteric_pocket_sheaf_solver", None) or getattr(lib, "cellsnail_contact_sheaf_se3_f32", None)
         if func is not None:

@@ -14,6 +14,230 @@ import numpy as np
 
 
 # ==============================================================================
+# Clean-Room 2D Skilling (2004) Hilbert Curve Spatial Ordering (CC0-1.0)
+# ==============================================================================
+
+def hilbert_2d_encode(x: int, y: int, bits: int = 16) -> int:
+    """Encode 2D integer grid coordinate ``(x, y)`` into a 1D Hilbert index.
+
+    Clean-room ``CC0-1.0`` implementation of John Skilling's (2004) bit-plane
+    transposed Gray-code Hilbert curve (*"Programming the Hilbert curve"*, AIP
+    Conf. Proc. 707, 381–387) specialized for ``n = 2`` dimensions.
+
+    Properties:
+      - Bijective on ``[0, 2^bits - 1]^2 <-> [0, 2^(2*bits) - 1]``.
+      - Unit Manhattan-step continuity: consecutive Hilbert indices ``h`` and
+        ``h + 1`` always differ by exactly ``|dx| + |dy| == 1``.
+    """
+    if bits < 1 or bits > 31:
+        raise ValueError(f"bits must be in [1, 31], got {bits}")
+    limit = 1 << bits
+    xi = int(x)
+    yi = int(y)
+    if xi < 0 or xi >= limit or yi < 0 or yi >= limit:
+        raise ValueError(f"(x, y)=({xi}, {yi}) out of bounds for bits={bits} (max {limit - 1})")
+
+    x0 = xi
+    x1 = yi
+    m = 1 << (bits - 1)
+
+    # Step 1: Inverse undo excess work (Skilling 2004, AxestoTranspose)
+    q = m
+    while q > 1:
+        p = q - 1
+        # Axis 0: exchange with self is a no-op; invert if bit q is set
+        if x0 & q:
+            x0 ^= p
+        # Axis 1: invert x0 if bit q set, else exchange low bits with x0
+        if x1 & q:
+            x0 ^= p
+        else:
+            t = (x0 ^ x1) & p
+            x0 ^= t
+            x1 ^= t
+        q >>= 1
+
+    # Step 2: Gray encode
+    x1 ^= x0
+    t = 0
+    q = m
+    while q > 1:
+        if x1 & q:
+            t ^= q - 1
+        q >>= 1
+    x0 ^= t
+    x1 ^= t
+
+    # Step 3: Interleave bit planes (MSB first: bit k of x0, then bit k of x1)
+    h = 0
+    for k in range(bits - 1, -1, -1):
+        h = (h << 2) | (((x0 >> k) & 1) << 1) | ((x1 >> k) & 1)
+    return h
+
+
+def hilbert_2d_decode(index: int, bits: int = 16) -> Tuple[int, int]:
+    """Decode a 1D Skilling (2004) 2D Hilbert index back to ``(x, y)``.
+
+    Exact inverse of :func:`hilbert_2d_encode` for ``0 <= index < 2^(2*bits)``.
+    """
+    if bits < 1 or bits > 31:
+        raise ValueError(f"bits must be in [1, 31], got {bits}")
+    h = int(index)
+    max_index = 1 << (2 * bits)
+    if h < 0 or h >= max_index:
+        raise ValueError(f"index={h} out of bounds for bits={bits} (max {max_index - 1})")
+
+    # Step 1: De-interleave transposed bit planes
+    x0 = 0
+    x1 = 0
+    for k in range(bits):
+        x0 |= ((h >> (2 * k + 1)) & 1) << k
+        x1 |= ((h >> (2 * k)) & 1) << k
+
+    # Step 2: Gray decode by H ^ (H / 2)
+    t = x1 >> 1
+    x1 ^= x0
+    x0 ^= t
+
+    # Step 3: Undo excess work (Skilling 2004, TransposetoAxes)
+    n_limit = 1 << bits
+    q = 2
+    while q != n_limit:
+        p = q - 1
+        # Axis 1 first, then Axis 0
+        if x1 & q:
+            x0 ^= p
+        else:
+            t = (x0 ^ x1) & p
+            x0 ^= t
+            x1 ^= t
+        if x0 & q:
+            x0 ^= p
+        q <<= 1
+
+    return x0, x1
+
+
+def hilbert_2d_encode_batch(
+    xs: np.ndarray,
+    ys: np.ndarray,
+    bits: int = 16,
+) -> np.ndarray:
+    """Vectorized 2D Skilling (2004) Hilbert encoding over NumPy integer arrays.
+
+    Returns a ``uint64`` array of Hilbert indices matching :func:`hilbert_2d_encode`
+    element-for-element.
+    """
+    if bits < 1 or bits > 31:
+        raise ValueError(f"bits must be in [1, 31], got {bits}")
+    x_in = np.asarray(xs)
+    y_in = np.asarray(ys)
+    if x_in.shape != y_in.shape:
+        raise ValueError(f"xs shape {x_in.shape} != ys shape {y_in.shape}")
+
+    limit = (1 << bits) - 1
+    if x_in.size == 0:
+        return np.zeros(x_in.shape, dtype=np.uint64)
+
+    x0 = np.clip(x_in, 0, limit).astype(np.uint64, copy=True)
+    x1 = np.clip(y_in, 0, limit).astype(np.uint64, copy=True)
+
+    m = 1 << (bits - 1)
+    q = m
+    while q > 1:
+        p_u64 = np.uint64(q - 1)
+        q_u64 = np.uint64(q)
+
+        # Axis 0
+        mask0 = (x0 & q_u64) != 0
+        x0 = np.where(mask0, x0 ^ p_u64, x0)
+
+        # Axis 1
+        mask1 = (x1 & q_u64) != 0
+        t = (x0 ^ x1) & p_u64
+        x0 = np.where(mask1, x0 ^ p_u64, x0 ^ t)
+        x1 = np.where(mask1, x1, x1 ^ t)
+        q >>= 1
+
+    # Gray encode
+    x1 ^= x0
+    t = np.zeros_like(x0, dtype=np.uint64)
+    q = m
+    while q > 1:
+        p_u64 = np.uint64(q - 1)
+        q_u64 = np.uint64(q)
+        t = np.where((x1 & q_u64) != 0, t ^ p_u64, t)
+        q >>= 1
+    x0 ^= t
+    x1 ^= t
+
+    # Interleave bit planes
+    h = np.zeros_like(x0, dtype=np.uint64)
+    one = np.uint64(1)
+    two = np.uint64(2)
+    for k in range(bits - 1, -1, -1):
+        ku = np.uint64(k)
+        h = (h << two) | (((x0 >> ku) & one) << one) | ((x1 >> ku) & one)
+    return h
+
+
+def hilbert_2d_order(
+    coords: np.ndarray,
+    bits: int = 16,
+    return_indices: bool = False,
+) -> Union[np.ndarray, Tuple[np.ndarray, np.ndarray]]:
+    """Compute a cache-friendly 2D Skilling Hilbert spatial permutation for tissue spots.
+
+    Quantizes continuous ``(N, 2)`` coordinates into ``[0, 2^bits - 1]^2`` via
+    bounding-box min-max scaling and returns a stable permutation ``order`` such
+    that ``coords[order]`` traverses the tissue slice with strong 2D spatial locality.
+
+    Args:
+        coords: Array-like of shape ``(N, 2)`` containing spot ``(x, y)`` coordinates.
+        bits: Grid resolution per axis in ``[1, 31]`` (default ``16`` -> 65536x65536).
+        return_indices: When ``True``, returns ``(order, hilbert_keys)``.
+
+    Returns:
+        ``order`` (``int64`` permutation of ``0..N-1``), or ``(order, hilbert_keys)``.
+    """
+    if bits < 1 or bits > 31:
+        raise ValueError(f"bits must be in [1, 31], got {bits}")
+    xy = np.asarray(coords, dtype=np.float64)
+    if xy.ndim != 2 or xy.shape[1] < 2:
+        raise ValueError(f"coords must have shape (N, 2+), got {xy.shape}")
+    n = xy.shape[0]
+    if n == 0:
+        empty_order = np.zeros(0, dtype=np.int64)
+        if return_indices:
+            return empty_order, np.zeros(0, dtype=np.uint64)
+        return empty_order
+
+    max_coord = float((1 << bits) - 1)
+    x = xy[:, 0]
+    y = xy[:, 1]
+    x_min, x_max = float(np.min(x)), float(np.max(x))
+    y_min, y_max = float(np.min(y)), float(np.max(y))
+    x_span = x_max - x_min
+    y_span = y_max - y_min
+
+    if x_span > 0.0:
+        qx = np.rint(np.clip((x - x_min) / x_span, 0.0, 1.0) * max_coord).astype(np.uint64)
+    else:
+        qx = np.zeros(n, dtype=np.uint64)
+
+    if y_span > 0.0:
+        qy = np.rint(np.clip((y - y_min) / y_span, 0.0, 1.0) * max_coord).astype(np.uint64)
+    else:
+        qy = np.zeros(n, dtype=np.uint64)
+
+    keys = hilbert_2d_encode_batch(qx, qy, bits=bits)
+    order = np.argsort(keys, kind="mergesort").astype(np.int64)
+    if return_indices:
+        return order, keys
+    return order
+
+
+# ==============================================================================
 # Diagnostic Jitter Estimator
 # ==============================================================================
 
@@ -240,6 +464,14 @@ class SE2CellularSheaf:
         self.delta_x_jitter = float(delta_x_jitter)
         self.huber_delta = float(huber_delta)
 
+    def hilbert_spatial_order(
+        self,
+        coords: np.ndarray,
+        bits: int = 16,
+    ) -> np.ndarray:
+        """Return a 2D Skilling Hilbert spatial ordering permutation for tissue spots."""
+        return hilbert_2d_order(coords, bits=bits, return_indices=False)
+
     def align_with_jitter_compensation(
         self,
         coords: np.ndarray,
@@ -248,12 +480,18 @@ class SE2CellularSheaf:
         neighbor_dist: float = 55.0,
         delta_x_est: Optional[float] = None,
         mode: str = "adaptive",
+        use_hilbert_order: bool = False,
+        hilbert_bits: int = 16,
     ) -> Dict[str, Any]:
         """
         Smooth spatial tissue marker scores across contact graph with adaptive Huber soft-clamping.
         
         At low jitter (<= 5 um): enforces sharp compartmental isolation.
         At high jitter (>= 15 um): applies soft leakage, eliminating the double penalty.
+
+        When ``use_hilbert_order=True``, spots are internally traversed in 2D Skilling
+        Hilbert spatial order for improved cache locality and un-permuted back to the
+        caller's original spot order (preserving numerical equivalence).
         """
         xy = np.asarray(coords, dtype=np.float32)
         X = np.asarray(marker_scores, dtype=np.float32)
@@ -271,32 +509,52 @@ class SE2CellularSheaf:
         delta_x0 = self.huber_delta
         gamma = float(min(1.0, (delta_x_est ** 2) / (delta_x_est ** 2 + delta_x0 ** 2))) if mode == "adaptive" else 0.0
 
-        smoothed = np.zeros_like(X)
+        order: Optional[np.ndarray] = None
+        if use_hilbert_order and n_cells > 1:
+            order = hilbert_2d_order(xy, bits=hilbert_bits, return_indices=False)
+            xy_work = np.ascontiguousarray(xy[order])
+            X_work = np.ascontiguousarray(X[order])
+            layers_work = np.ascontiguousarray(apparent_layers[order])
+        else:
+            xy_work = xy
+            X_work = X
+            layers_work = apparent_layers
+
+        smoothed_work = np.zeros_like(X_work)
         for i in range(n_cells):
-            diffs = xy - xy[i]
+            diffs = xy_work - xy_work[i]
             dists = np.sqrt(np.sum(diffs * diffs, axis=1))
             nbrs = np.where((dists > 0) & (dists <= neighbor_dist))[0]
             if len(nbrs) == 0:
-                smoothed[i] = X[i]
+                smoothed_work[i] = X_work[i]
                 continue
 
-            same_app = nbrs[apparent_layers[nbrs] == apparent_layers[i]]
-            within_comp = np.mean(X[same_app], axis=0) if len(same_app) > 0 else X[i]
-            all_nbrs = np.mean(X[nbrs], axis=0)
+            same_app = nbrs[layers_work[nbrs] == layers_work[i]]
+            within_comp = np.mean(X_work[same_app], axis=0) if len(same_app) > 0 else X_work[i]
+            all_nbrs = np.mean(X_work[nbrs], axis=0)
 
             if mode == "adaptive":
                 # Continuous Huber transition: gamma=0 recovers hard sheaf, gamma->1 recovers isotropic
                 nbr_blend = (1.0 - gamma) * within_comp + gamma * all_nbrs
                 self_w = 0.15 + 0.10 * gamma
-                smoothed[i] = self_w * X[i] + (1.0 - self_w) * nbr_blend
+                smoothed_work[i] = self_w * X_work[i] + (1.0 - self_w) * nbr_blend
             else:
                 if len(same_app) > 0:
-                    smoothed[i] = 0.15 * X[i] + 0.85 * within_comp
+                    smoothed_work[i] = 0.15 * X_work[i] + 0.85 * within_comp
                 else:
-                    smoothed[i] = X[i]
+                    smoothed_work[i] = X_work[i]
 
-        return {
+        if order is not None:
+            smoothed = np.empty_like(smoothed_work)
+            smoothed[order] = smoothed_work
+        else:
+            smoothed = smoothed_work
+
+        result: Dict[str, Any] = {
             "smoothed_scores": smoothed,
             "delta_x_est": float(delta_x_est),
             "leakage": float(gamma),
         }
+        if order is not None:
+            result["hilbert_order"] = order
+        return result

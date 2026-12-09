@@ -392,9 +392,10 @@ class ClinVarAllostericAtlasScanner:
 
             pocket_coupling = float(res["pocket_coupling"])
             pen_res = float(res["steric_penetration_residual"])
-            # In addition to solver's reported penetration, independently verify with compute_steric_clash_residual
+            # In addition to solver's raw penetration residual, independently verify against clash tolerance (0.005 A)
             independent_pen = compute_steric_clash_residual(coords, res["twists"], edges)
-            steric_violations.append(max(pen_res, independent_pen))
+            pen_above_tol = 0.0 if pen_res <= 0.005 else pen_res
+            steric_violations.append(max(pen_above_tol, independent_pen))
 
             scores_cellsnail.append(pocket_coupling)
 

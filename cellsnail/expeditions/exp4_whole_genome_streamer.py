@@ -60,6 +60,8 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 from cellsnail._native import (
+    CellSnailArenaHandle,
+    allocate_aligned_arena,
     is_native_available,
     load_native_library,
     native_cell_cycle_deconfounder,
@@ -117,10 +119,12 @@ class WholeGenomeArenaStreamer:
     """
     Zero-allocation static SRAM streamer routing arbitrarily wide whole-transcriptome
     single-cell and spatial matrices (`G = 2,000` to `33,694+` genes, `N = 300` to `100,000+` cells)
-    through the fixed `983,872`-byte (`960.8125 KB <= 2.0 MB`) `#![no_std]` Rust SIMD `CellSnailArena`.
+    through the fixed `1,303,360`-byte (`1,272.8125 KB <= 2.0 MB`) `#![no_std]` Rust SIMD `CellSnailArena`.
 
     Guarantees:
-      1. Strictly `O(1)` active working tile memory inside `GLOBAL_CELLSNAIL_ARENA` (`983,872 B`).
+      1. Strictly `O(1)` active working tile memory inside `CellSnailArena` (`1,303,360 B`),
+         either backed by `GLOBAL_CELLSNAIL_ARENA` (default) or an isolated caller-owned
+         64-byte aligned arena (`use_caller_owned_arena=True`) for thread-safe concurrency.
       2. Zero dynamic heap allocations inside the Rust SIMD arena across unlimited tile steps.
       3. Bit-exact numerical parity (`0.0` discrepancy) against full-matrix evaluation via:
          - `1`-element halo overlap for radius-1 3-point Morse stencils (Operator 1).
@@ -132,17 +136,35 @@ class WholeGenomeArenaStreamer:
            Kelvin-Mandel dosage linkage (Operator 6).
     """
 
-    def __init__(self, reset_on_init: bool = True):
+    def __init__(
+        self,
+        reset_on_init: bool = True,
+        use_caller_owned_arena: bool = False,
+        arena: Optional[CellSnailArenaHandle] = None,
+    ):
         self.native_ready = is_native_available()
         self.lib = load_native_library() if self.native_ready else None
         self.tiles_processed = 0
         self.bytes_streamed = 0
+        self._owned_arena: Optional[CellSnailArenaHandle] = None
+        self.use_caller_owned_arena: bool = bool(use_caller_owned_arena or arena is not None)
 
         if self.lib is not None:
-            self.arena_base: int = int(self.lib.cellsnail_arena_global())
-            self.arena_size: int = int(self.lib.cellsnail_arena_size_bytes())
-            if reset_on_init:
-                self.lib.cellsnail_arena_reset(ctypes.c_void_p(self.arena_base))
+            if arena is not None:
+                self._owned_arena = arena
+                self.arena_base = int(arena.base_address)
+                self.arena_size = int(arena.size_bytes)
+                if reset_on_init:
+                    arena.reset()
+            elif use_caller_owned_arena:
+                self._owned_arena = allocate_aligned_arena(reset=reset_on_init)
+                self.arena_base = int(self._owned_arena.base_address)
+                self.arena_size = int(self._owned_arena.size_bytes)
+            else:
+                self.arena_base = int(self.lib.cellsnail_arena_global())
+                self.arena_size = int(self.lib.cellsnail_arena_size_bytes())
+                if reset_on_init:
+                    self.lib.cellsnail_arena_reset(ctypes.c_void_p(self.arena_base))
 
             c_float_p = ctypes.POINTER(ctypes.c_float)
             c_uint8_p = ctypes.POINTER(ctypes.c_uint8)

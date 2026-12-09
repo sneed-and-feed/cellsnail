@@ -31,6 +31,10 @@ from cellsnail.core.sheaf_aligner import (
     SE2CellularSheaf,
     contact_sheaf_se2_step,
     estimate_spatial_jitter,
+    hilbert_2d_decode,
+    hilbert_2d_encode,
+    hilbert_2d_encode_batch,
+    hilbert_2d_order,
     spatial_tissue_sheaf_solver,
 )
 from cellsnail.core.so6_bundle import (
@@ -68,6 +72,10 @@ __all__ = [
     "ContactEdge",
     "ContactNode",
     "estimate_spatial_jitter",
+    "hilbert_2d_encode",
+    "hilbert_2d_decode",
+    "hilbert_2d_encode_batch",
+    "hilbert_2d_order",
     # Operator 6: SO(6) Bundle & Rotor
     "build_kelvin_mandel_so6_rotor",
     "rotate_stiffness_so6",

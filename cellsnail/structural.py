@@ -318,6 +318,35 @@ def _py_contact_sheaf_se3_solver(
             twists[v, 4] += np.float32(0.5 * pen * ny)
             twists[v, 5] += np.float32(0.5 * pen * nz)
 
+    # Evaluate actual post-relaxation maximum contact penetration residual across all edges
+    max_pen = np.float32(0.0)
+    for e in range(n_edg):
+        u = int(e_arr[e, 0])
+        v = int(e_arr[e, 1])
+        if u >= n_res or v >= n_res or u == v:
+            continue
+
+        dx = float(c_arr[v, 0] - c_arr[u, 0])
+        dy = float(c_arr[v, 1] - c_arr[u, 1])
+        dz = float(c_arr[v, 2] - c_arr[u, 2])
+        dist = float(np.sqrt(dx * dx + dy * dy + dz * dz))
+        if dist < 1e-6:
+            continue
+
+        nx = dx / dist
+        ny = dy / dist
+        nz = dz / dist
+
+        delta_v_n = (
+            (twists[v, 3] - twists[u, 3]) * nx +
+            (twists[v, 4] - twists[u, 4]) * ny +
+            (twists[v, 5] - twists[u, 5]) * nz
+        )
+        if delta_v_n < 0.0:
+            pen_val = np.float32(-delta_v_n)
+            if pen_val > max_pen:
+                max_pen = pen_val
+
     # Compute non-local leverage index eta_nonlocal in [0, 1]
     eta_out = np.zeros(num_residues, dtype=np.float32)
     twists_out = np.zeros((num_residues, 6), dtype=np.float32)
@@ -342,7 +371,7 @@ def _py_contact_sheaf_se3_solver(
         else:
             eta_out[i] = 0.0
 
-    return twists_out, eta_out, 0.0
+    return twists_out, eta_out, float(max_pen)
 
 
 def allosteric_pocket_sheaf_solver(
@@ -353,6 +382,7 @@ def allosteric_pocket_sheaf_solver(
     num_iters: int = 25,
     pocket_residues: Optional[Union[List[int], Set[int]]] = None,
     use_native: bool = True,
+    arena: Optional[Any] = None,
     **kwargs,
 ) -> Dict[str, Any]:
     """
@@ -369,7 +399,12 @@ def allosteric_pocket_sheaf_solver(
     if use_native and _NATIVE_READY:
         try:
             twists, eta, pen_res = native_allosteric_pocket_sheaf_solver(
-                c_arr, e_arr, mut_residue=mut_residue, mut_twist=mut_twist, num_iters=num_iters
+                c_arr,
+                e_arr,
+                mut_residue=mut_residue,
+                mut_twist=mut_twist,
+                num_iters=num_iters,
+                arena=arena,
             )
         except Exception:
             twists, eta, pen_res = _py_contact_sheaf_se3_solver(
